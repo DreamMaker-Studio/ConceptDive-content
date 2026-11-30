@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Idempotency key | ConceptDive</title>
+<meta name="description" content="Khi bạn bấm chuyển tiền mà mạng rớt giữa chừng, ứng dụng không biết máy chủ đã trừ tiền hay chưa. Nếu bấm gửi lại, bạn có thể bị trừ tiền hai lần. Giải pháp là gắn một mã duy nhất cho mỗi thao tác để ">
+<link rel="canonical" href="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-idempotency-key.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Idempotency key | ConceptDive">
+<meta property="og:description" content="Khi bạn bấm chuyển tiền mà mạng rớt giữa chừng, ứng dụng không biết máy chủ đã trừ tiền hay chưa. Nếu bấm gửi lại, bạn có thể bị trừ tiền hai lần. Giải pháp là gắn một mã duy nhất cho mỗi thao tác để ">
+<meta property="og:url" content="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-idempotency-key.html">
+<meta property="og:image" content="https://dreammaker-studio.github.io/ConceptDive-content/system-design/diagrams/idempotency-key-double-charge.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><a href="../index.html">ConceptDive</a></header>
+<main>
+<p class="meta"><a href="../index.html">Thư viện</a> · system design</p>
+<h1>Idempotency key</h1>
+<h2>Bản 30 giây</h2>
+<p>Khi bạn bấm chuyển tiền mà mạng rớt giữa chừng, ứng dụng không biết máy chủ đã trừ tiền hay chưa. Nếu bấm gửi lại, bạn có thể bị trừ tiền hai lần. Giải pháp là gắn một mã duy nhất cho mỗi thao tác để máy chủ nhận ra bản gửi lại và trả kết quả cũ.</p>
+<h2>Cần biết trước</h2>
+<ul>
+<li><a href="system-design-retry-backoff-jitter.html">Thử lại, backoff và jitter</a></li>
+</ul>
+<h2>Vấn đề buộc nó ra đời</h2>
+<p><img alt="Gửi lại lệnh POST thường khi rớt phản hồi khiến máy chủ trừ tiền lần hai), (Cơ chế|idempotency-key.png|Máy khách gửi kèm Idempotency-Key khi thử lại để máy chủ trả về kết quả cũ thay vì trừ tiền lần hai), (Bẫy &amp; ranh giới|idempotency-key-bay-khoa.png|So sánh luồng sai sinh khoá trong Interceptor và luồng đúng sinh một lần ở tầng màn hình" src="../system-design/diagrams/idempotency-key-double-charge.png"></p>
+<p>Trong chuẩn HTTP <code>RFC 9110</code> (2022, Mục 9.2.2), các lệnh như <code>GET</code>, <code>PUT</code>, <code>DELETE</code> có tính idempotent (chạy nhiều lần vẫn cho một kết quả). Riêng lệnh <code>POST</code> tạo đơn hàng hay chuyển tiền thì không có tính chất đó.</p>
+<p>Khi mạng di động chập chờn, ứng dụng phải dùng <a href="system-design-retry-backoff-jitter.html">thử lại có backoff</a> để gửi lại yêu cầu bị hết giờ chờ. Nếu gửi lại một lệnh <code>POST</code> bình thường, máy chủ sẽ tưởng đó là giao dịch mới và trừ tiền khách hàng hai lần.</p>
+<p>Các cổng thanh toán như Stripe đưa ra header <code>Idempotency-Key</code> để biến lệnh <code>POST</code> thành thao tác an toàn khi gửi lại. Máy khách tự sinh mã ngẫu nhiên cho mỗi lần bấm nút, còn máy chủ dùng mã đó để chống chạy lặp.</p>
+<h2>Nó thực sự là cái gì</h2>
+<p><code>Idempotency-Key</code> không phải là mã đơn hàng hay mã người dùng để tìm kiếm dữ liệu. Thực chất, nó là một mã khoá chống trùng do máy khách tạo ra cho đúng một ý định thao tác. Máy chủ lưu mã này cùng kết quả xử lý vào bộ nhớ bền vững. Khi thấy mã cũ gửi lại, máy chủ bỏ qua bước trừ tiền và trả lại đúng phản hồi ban đầu.</p>
+<h2>Cơ chế</h2>
+<p>Trước khi gọi API, ứng dụng sinh một chuỗi ngẫu nhiên <code>UUIDv4</code> (chuỗi định danh 128 bit) và gắn vào header <code>Idempotency-Key</code>. Máy chủ kiểm tra bảng khoá trong cùng giao dịch cơ sở dữ liệu với bước trừ tiền. Nếu khoá chưa tồn tại, máy chủ thực thi giao dịch, lưu lại mã khoá kèm tham số và kết quả trả về. Nếu khoá đã có, máy chủ so sánh tham số gửi lên rồi trả kết quả cũ, hoặc báo lỗi nếu tham số đổi.</p>
+<h2>Đánh đổi</h2>
+<p>Bạn loại bỏ được nỗi sợ trừ tiền hai lần khi mạng rớt hoặc người dùng bấm đúp nút thanh toán. Đổi lại, máy chủ tốn thêm dung lượng lưu bảng khoá và thêm một bước tra cứu cơ sở dữ liệu cho mỗi lệnh ghi. Theo tài liệu Stripe API v1, khoá chỉ được giữ ít nhất 24 giờ rồi tự xoá để tránh phình bộ nhớ.</p>
+<h2>Nguyên lý gốc</h2>
+<p>Tách "ý định của người dùng" khỏi "số lần gói tin đi qua mạng" để biến thao tác ghi thành lặp lại an toàn.</p>
+<h2>Key insight</h2>
+<blockquote>
+<p><code>Idempotency-Key</code> không ngăn yêu cầu bị gửi hai lần qua mạng, mà ngăn máy chủ thực thi tác dụng phụ lần thứ hai.</p>
+</blockquote>
+<h2>Ví von</h2>
+<p>Giống như bạn gửi phiếu rút tiền có đánh số seri riêng. Nếu nhân viên giao dịch nhận hai tờ phiếu trùng số seri, họ chỉ đưa lại biên lai cũ chứ không phát thêm tiền.</p>
+<h2>Khuôn mẫu chuẩn</h2>
+<pre><code class="language-kotlin">interface TransferApi {
+    @POST(&quot;v1/transfers&quot;)
+    suspend fun transfer(
+        @Header(&quot;Idempotency-Key&quot;) key: String,
+        @Body body: TransferRequest
+    ): TransferResponse
+}
+
+class TransferUseCase(private val api: TransferApi) {
+    suspend fun send(key: String, req: TransferRequest) = api.transfer(key, req)
+}
+</code></pre>
+<h2>Bẫy &amp; ranh giới</h2>
+<p>Bẫy lớn nhất là sinh <code>UUIDv4</code> mới ngay bên trong vòng lặp thử lại hoặc trong <code>Interceptor</code> mạng. Lúc đó mỗi lần gửi lại mang một mã khác nhau, khiến cơ chế chống trùng vô hiệu hoàn toàn. Bạn cũng không được đưa email hay số thẻ vào làm khoá, và Stripe giới hạn khoá tối đa 255 ký tự. Triệu chứng khi sai là người dùng bị trừ tiền hai lần, hoặc gặp lỗi sai tham số do dùng lại khoá cũ.</p>
+<h2>Câu hỏi thực chiến</h2>
+<p><strong>Hỏi:</strong> Chuyển tiền: máy chủ đã nhận và trả phản hồi nhưng phản hồi không tới, máy hiện lỗi, người dùng chuyển lại thì sao?
+Nếu ứng dụng giữ nguyên <code>Idempotency-Key</code> của lần bấm đó, máy chủ sẽ không trừ tiền lần hai. Nó nhận ra mã khoá đã xử lý xong và trả về đúng biên lai thành công cũ. Ngược lại, nếu bạn sinh mã mới mỗi lần bấm lại, người dùng sẽ bị trừ tiền hai lần.</p>
+<p><strong>Hỏi:</strong> Có nên sinh <code>Idempotency-Key</code> tự động trong OkHttp Interceptor cho mọi request không?
+Không. <code>Interceptor</code> chạy lại mỗi khi mạng tự thử lại, nên sinh khoá ở đó sẽ tạo ra mã mới cho cùng một giao dịch. Khoá phải được sinh một lần duy nhất ở tầng màn hình hoặc cơ sở dữ liệu cục bộ ngay khi người dùng bấm nút.</p>
+<p><strong>Hỏi:</strong> Nếu người dùng cố tình chuyển 500 nghìn cho cùng một người hai lần liên tiếp thì có bị chặn không?
+Không, nếu bạn sinh khoá mới cho mỗi lần bấm nút chủ động sau khi giao dịch trước đã kết thúc. Hai lần chuyển tiền đó là hai ý định khác nhau nên có hai <code>Idempotency-Key</code> khác nhau.</p>
+<p><strong>Hỏi:</strong> Dùng lại một <code>Idempotency-Key</code> cũ nhưng đổi số tiền từ 100 nghìn thành 200 nghìn thì máy chủ làm gì?
+Máy chủ sẽ từ chối và trả về lỗi ngay. Lớp kiểm tra idempotency luôn so sánh tham số mới với tham số gốc đã lưu để ngăn lỗi tái sử dụng khoá nhầm lẫn.</p>
+<h2>Ý bắt buộc khi giải thích lại</h2>
+<ul>
+<li>Giải thích được vì sao lệnh POST không tự có tính idempotent theo RFC 9110 và cần gắn Idempotency-Key.</li>
+<li>Trình bày được luồng máy chủ kiểm tra khoá, so sánh tham số và trả lại kết quả cũ khi nhận yêu cầu trùng.</li>
+<li>Chỉ ra được bẫy sinh khoá mới bên trong vòng lặp retry hoặc Interceptor mạng.</li>
+<li>Viết lại được khuôn mẫu chuẩn từ trí nhớ.</li>
+</ul>
+<h2>Nguồn</h2>
+<ul>
+<li><a href="https://docs.stripe.com/api/idempotent_requests" target="_blank" rel="noopener">Idempotent requests — Stripe API Docs</a></li>
+<li><a href="https://www.rfc-editor.org/rfc/rfc9110" target="_blank" rel="noopener">RFC 9110 HTTP Semantics, Section 9.2.2 — IETF</a></li>
+</ul>
+<h2>Bài liên quan</h2>
+<ul>
+<li><a href="system-design-retry-backoff-jitter.html">Thử lại, backoff và jitter</a></li>
+<li><a href="system-design-delivery-guarantees.html">At-least-once và exactly-once</a></li>
+<li><a href="system-design-payment-state-machine.html">Luồng thanh toán và đối soát</a></li>
+</ul>
+<a class="btn" href="https://play.google.com/store/apps/details?id=com.conceptdive&referrer=utm_source%3Dweb%26utm_medium%3Darticle%26utm_campaign%3Dsystem-design-idempotency-key" target="_blank" rel="noopener">Nghe bài này trong app ConceptDive</a>
+</main>
+<footer>ConceptDive: thư viện khái niệm lập trình, miễn phí, không quảng cáo.</footer>
+</body>
+</html>

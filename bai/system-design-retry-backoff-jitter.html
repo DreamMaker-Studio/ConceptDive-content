@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thử lại, backoff và jitter | ConceptDive</title>
+<meta name="description" content="Khi mạng chập chờn, app thường tự gửi lại yêu cầu để người dùng không thấy lỗi. Nhưng nếu hàng nghìn máy cùng gửi lại ngay lập tức, máy chủ đang yếu sẽ sập hẳn. Giải pháp là giãn chờ tăng dần (exponen">
+<link rel="canonical" href="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-retry-backoff-jitter.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Thử lại, backoff và jitter | ConceptDive">
+<meta property="og:description" content="Khi mạng chập chờn, app thường tự gửi lại yêu cầu để người dùng không thấy lỗi. Nhưng nếu hàng nghìn máy cùng gửi lại ngay lập tức, máy chủ đang yếu sẽ sập hẳn. Giải pháp là giãn chờ tăng dần (exponen">
+<meta property="og:url" content="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-retry-backoff-jitter.html">
+<meta property="og:image" content="https://dreammaker-studio.github.io/ConceptDive-content/system-design/diagrams/retry-backoff-jitter-waves.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><a href="../index.html">ConceptDive</a></header>
+<main>
+<p class="meta"><a href="../index.html">Thư viện</a> · system design</p>
+<h1>Thử lại, backoff và jitter</h1>
+<h2>Bản 30 giây</h2>
+<p>Khi mạng chập chờn, app thường tự gửi lại yêu cầu để người dùng không thấy lỗi. Nhưng nếu hàng nghìn máy cùng gửi lại ngay lập tức, máy chủ đang yếu sẽ sập hẳn. Giải pháp là giãn chờ tăng dần (<em>exponential backoff</em>) và cộng thêm độ trễ ngẫu nhiên (<em>jitter</em>) để rải đều lưu lượng.</p>
+<h2>Cần biết trước</h2>
+<ul>
+<li><a href="system-design-timeout-and-cancellation.html">Timeout và huỷ yêu cầu</a></li>
+</ul>
+<h2>Vấn đề buộc nó ra đời</h2>
+<p>Năm 2015 trên AWS Architecture Blog, Marc Brooker phân tích lý do hệ thống phân tán sập dây chuyền khi gặp lỗi ngắn hạn. Khi dịch vụ chậm vài giây, hàng loạt máy khách cùng <a href="system-design-timeout-and-cancellation.html">timeout</a> rồi thử lại ngay, tạo ra bão yêu cầu (<em>retry storm</em>).</p>
+<p>Sách Google SRE chương Handling Overload chỉ ra rằng từ chối yêu cầu vẫn tốn CPU máy chủ. Nếu dùng backoff đều (1s, 2s, 4s), các máy lỗi cùng lúc sẽ đồng loạt tỉnh dậy và đánh hội đồng máy chủ.</p>
+<h2>Nó thực sự là cái gì</h2>
+<p>Thử lại không phải vòng lặp <code>for</code> gọi lại API cho tới khi thành công. Thực chất, nó là cơ chế điều tiết tải từ phía máy khách. Nó gồm ba lớp: giãn chờ theo cấp số nhân, trộn độ trễ ngẫu nhiên và giới hạn số lần thử (<em>retry budget</em>).</p>
+<h2>Cơ chế</h2>
+<p><img alt="Không có jitter các máy đánh hội đồng máy chủ theo từng đợt, còn Full Jitter rải đều yêu cầu theo thời gian), (Bẫy &amp; ranh giới|retry-backoff-jitter-traps.png|Phân biệt lỗi cấm thử lại như 400/401/404 và lệnh ghi thiếu idempotency key với luồng thử lại đúng" src="../system-design/diagrams/retry-backoff-jitter-waves.png"></p>
+<p>Khi gặp lỗi tạm thời (mất mạng, 503 hoặc <a href="system-design-rate-limiting.html">mã 429</a>), app tăng cửa sổ chờ gấp đôi và chặn trên ở <code>cap</code>. Thay vì chờ đúng mốc cố định, công thức <strong>Full Jitter</strong> của Marc Brooker chọn ngẫu nhiên một điểm từ 0 đến mức trần: <code>random(0, min(cap, base * 2^attempt))</code>. Cách này rải đều các lần thử lại khắp khoảng thời gian chờ, giúp máy chủ kịp hồi phục.</p>
+<h2>Đánh đổi</h2>
+<p>Bạn tăng mạnh tỷ lệ thành công khi mạng rớt thoáng qua mà không đánh sập máy chủ. Đổi lại, người dùng phải chờ lâu hơn trước khi thấy kết quả hoặc báo lỗi. Nếu thử lại ở quá nhiều tầng (app và gateway đều thử lại), tổng lưu lượng nhân lên làm nghẽn hệ thống.</p>
+<h2>Nguyên lý gốc</h2>
+<p>Trong hệ thống dùng chung, hành vi tự cứu ích kỷ của từng cá thể sẽ hủy diệt tài nguyên chung. Thêm tính ngẫu nhiên là cách đơn giản nhất để phá sự cộng hưởng đồng bộ.</p>
+<h2>Key insight</h2>
+<blockquote>
+<p>Giãn chờ theo cấp số nhân mà thiếu độ trễ ngẫu nhiên vẫn tạo từng đợt sóng đánh sập máy chủ đang hồi phục.</p>
+</blockquote>
+<h2>Ví von</h2>
+<p>Giống cả rạp phim cùng chạy ra một cửa thoát hiểm hẹp bị kẹt. Nếu mọi người cùng đếm "một, hai, ba" rồi xô vào thì cửa kẹt mãi. Chỉ khi mỗi người chờ một khoảng ngẫu nhiên, dòng người mới thoát ra đều được.</p>
+<h2>Khuôn mẫu chuẩn</h2>
+<pre><code class="language-kotlin">suspend fun &lt;T&gt; retryWithFullJitter(
+    maxAttempts: Int = 3, baseMs: Long = 500, capMs: Long = 8_000,
+    block: suspend () -&gt; T
+): T {
+    repeat(maxAttempts - 1) { attempt -&gt;
+        try { return block() } catch (e: IOException) {
+            val ceiling = minOf(capMs, baseMs * (1L shl attempt))
+            delay(Random.nextLong(0, ceiling + 1))
+        }
+    }
+    return block()
+}
+</code></pre>
+<h2>Bẫy &amp; ranh giới</h2>
+<p>Đừng tự thử lại lỗi phía client như 400 (sai dữ liệu), <a href="system-design-token-refresh-race.html">401</a> hay 404 vì gửi mãi vẫn lỗi và tốn pin. Với lệnh ghi như tạo đơn hay trừ tiền, thử lại mà thiếu <a href="system-design-idempotency-key.html">idempotency key</a> sẽ tạo đơn trùng hoặc trừ tiền hai lần. Triệu chứng là CPU máy chủ vọt 100% không hạ được, hoặc người dùng bị tính phí hai lần khi mạng chập chờn.</p>
+<h2>Câu hỏi thực chiến</h2>
+<p><strong>Hỏi:</strong> Lỗi HTTP 400 hoặc 403 có nên cho vào vòng lặp thử lại không?
+Không. Mã 4xx (trừ 408 và 429) báo yêu cầu sai ngay từ đầu, thử lại chỉ đốt pin và rác log. Bạn chỉ nên thử lại với lỗi mạng (<code>IOException</code>), 5xx và 429.</p>
+<p><strong>Hỏi:</strong> Tại sao Google SRE khuyên đặt giới hạn tối đa khoảng 3 lần thử cho mỗi yêu cầu?
+Vì nếu yêu cầu đã hỏng 3 lần liên tiếp qua nhiều máy chủ, khả năng cao hệ thống đang quá tải thật. Thử tiếp chỉ kéo dài thời gian treo màn hình và đổ thêm dầu vào lửa.</p>
+<p><strong>Hỏi:</strong> Nếu máy chủ trả về mã 429 kèm header <code>Retry-After</code> thì dùng backoff hay nghe theo header?
+Nghe theo <code>Retry-After</code>. Máy chủ biết rõ lúc nào hết bị giới hạn. App phải chờ ít nhất đúng số giây đó rồi mới cộng thêm chút jitter nhỏ.</p>
+<p><strong>Hỏi:</strong> App thử lại 3 lần, rồi tầng API Gateway ở giữa cũng thử lại 3 lần thì sao?
+Một thao tác bấm nút sẽ biến thành 9 yêu cầu dội xuống dịch vụ lõi. Bạn chỉ nên đặt cơ chế thử lại ở một tầng rõ ràng để tránh nhân chồng tải.</p>
+<h2>Ý bắt buộc khi giải thích lại</h2>
+<ul>
+<li>Giải thích được vì sao exponential backoff thuần tuý không có jitter vẫn gây bão yêu cầu đồng bộ.</li>
+<li>Nêu được công thức và tác dụng của Full Jitter theo bài viết năm 2015 của Marc Brooker.</li>
+<li>Phân biệt được lỗi nào được phép thử lại (lỗi mạng, 5xx, 429) và lỗi nào cấm thử lại (400, 403, 404).</li>
+<li>Viết lại được khuôn mẫu chuẩn từ trí nhớ.</li>
+</ul>
+<h2>Nguồn</h2>
+<ul>
+<li><a href="https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/" target="_blank" rel="noopener">Exponential Backoff And Jitter — AWS Architecture Blog (Marc Brooker, 2015)</a></li>
+<li><a href="https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/" target="_blank" rel="noopener">Timeouts, retries, and backoff with jitter — Amazon Builders&#x27; Library</a></li>
+<li><a href="https://sre.google/sre-book/handling-overload/" target="_blank" rel="noopener">Handling Overload — Google SRE Book</a></li>
+</ul>
+<h2>Bài liên quan</h2>
+<ul>
+<li><a href="system-design-timeout-and-cancellation.html">Timeout và huỷ yêu cầu</a></li>
+<li><a href="system-design-idempotency-key.html">Idempotency key</a></li>
+<li><a href="system-design-rate-limiting.html">Rate limit và mã 429</a></li>
+</ul>
+<a class="btn" href="https://play.google.com/store/apps/details?id=com.conceptdive&referrer=utm_source%3Dweb%26utm_medium%3Darticle%26utm_campaign%3Dsystem-design-retry-backoff-jitter" target="_blank" rel="noopener">Nghe bài này trong app ConceptDive</a>
+</main>
+<footer>ConceptDive: thư viện khái niệm lập trình, miễn phí, không quảng cáo.</footer>
+</body>
+</html>

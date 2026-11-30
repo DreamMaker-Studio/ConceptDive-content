@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cache HTTP và ETag | ConceptDive</title>
+<meta name="description" content="Nếu mỗi lần mở màn hình, app lại tải lại toàn bộ dữ liệu chưa hề đổi, người dùng sẽ tốn 4G và chờ lâu. Cache HTTP lưu tạm phản hồi trên máy kèm một mã dấu vân tay gọi là ETag. Lần sau, app chỉ hỏi máy">
+<link rel="canonical" href="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-http-caching.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Cache HTTP và ETag | ConceptDive">
+<meta property="og:description" content="Nếu mỗi lần mở màn hình, app lại tải lại toàn bộ dữ liệu chưa hề đổi, người dùng sẽ tốn 4G và chờ lâu. Cache HTTP lưu tạm phản hồi trên máy kèm một mã dấu vân tay gọi là ETag. Lần sau, app chỉ hỏi máy">
+<meta property="og:url" content="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-http-caching.html">
+<meta property="og:image" content="https://dreammaker-studio.github.io/ConceptDive-content/system-design/diagrams/http-caching-etag-flow.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><a href="../index.html">ConceptDive</a></header>
+<main>
+<p class="meta"><a href="../index.html">Thư viện</a> · system design</p>
+<h1>Cache HTTP và ETag</h1>
+<h2>Bản 30 giây</h2>
+<p>Nếu mỗi lần mở màn hình, app lại tải lại toàn bộ dữ liệu chưa hề đổi, người dùng sẽ tốn 4G và chờ lâu. Cache HTTP lưu tạm phản hồi trên máy kèm một mã dấu vân tay gọi là <code>ETag</code>. Lần sau, app chỉ hỏi máy chủ mã này đã đổi chưa để nhận tín hiệu nhẹ thay vì tải lại cả gói lớn.</p>
+<h2>Cần biết trước</h2>
+<ul>
+<li><a href="android-retrofit-and-okhttp.html">Retrofit &amp; OkHttp</a></li>
+</ul>
+<h2>Vấn đề buộc nó ra đời</h2>
+<p>Từ những năm đầu của web, hàng triệu trình duyệt tải lại cùng một trang tĩnh giống hệt nhau gây nghẽn băng thông. Chuẩn HTTP đã chuẩn hoá cơ chế lưu đệm qua nhiều phiên bản. Bản mới nhất là <strong>RFC 9111</strong> do Roy Fielding, Mark Nottingham và Julian Reschke xuất bản tháng 6/2022.</p>
+<p>Trên di động, mạng có độ trễ cao và giới hạn dung lượng. Thiếu cache HTTP, mỗi lần mở lại tab cũ là app tải hàng megabyte JSON trùng lặp, làm chậm màn hình và hao pin.</p>
+<h2>Nó thực sự là cái gì</h2>
+<p>Cache HTTP không chỉ là lưu file tạm trên ổ cứng rồi đoán khi nào nên xoá. Thực chất, nó là giao thức thoả thuận giữa máy chủ và máy khách qua các header như <code>Cache-Control</code>, <code>ETag</code> và <code>If-None-Match</code>. Máy chủ quyết định thời gian giữ bản lưu và cấp mã phiên bản để máy khách kiểm tra lại.</p>
+<h2>Cơ chế</h2>
+<p><img alt="Client gửi If-None-Match kèm ETag cũ, máy chủ trả 304 không có thân gói tin nếu dữ liệu chưa đổi), (Bẫy &amp; ranh giới|http-caching-traps.png|Phân biệt sai cấu hình cache hoặc cache dữ liệu nhạy cảm với việc dùng Cache cho GET tĩnh và Room cho sửa offline" src="../system-design/diagrams/http-caching-etag-flow.png"></p>
+<p>Lần gọi đầu, máy chủ trả <code>200 OK</code> kèm dữ liệu, <code>Cache-Control: max-age=60</code> (tươi 60 giây) và <code>ETag: "v1"</code>. Trong 60 giây đó, OkHttp lấy thẳng bản trên đĩa mà không gọi mạng. Hết 60 giây, bản lưu bị cũ (<em>stale</em>), OkHttp gửi kèm header <code>If-None-Match: "v1"</code>. Nếu dữ liệu chưa đổi, máy chủ trả <code>304 Not Modified</code> không có thân gói tin (<em>body</em>); nếu đổi, máy chủ trả <code>200 OK</code> mới.</p>
+<h2>Đánh đổi</h2>
+<p>Bạn giảm mạnh băng thông, mở màn hình nhanh hơn và giảm tải máy chủ. Đổi lại, người dùng có thể thấy dữ liệu hơi cũ trong lúc chờ <code>max-age</code> hoặc <code>stale-while-revalidate</code>. Nếu cấu hình sai cache cho dữ liệu nhạy cảm như số dư tài khoản, người dùng sẽ thấy thông tin lỗi thời.</p>
+<h2>Nguyên lý gốc</h2>
+<p>Tránh truyền lại những gì không đổi. Chỉ gửi một mã đại diện nhỏ để kiểm tra thay đổi thay vì vận chuyển lại toàn bộ dữ liệu gốc.</p>
+<h2>Key insight</h2>
+<blockquote>
+<p>Mã <code>304 Not Modified</code> vẫn tốn một vòng hỏi mạng, nhưng cắt sạch phần thân dữ liệu vốn chiếm phần lớn băng thông.</p>
+</blockquote>
+<h2>Ví von</h2>
+<p>Giống bạn hỏi quán quen "hôm nay thực đơn bản số 5 có đổi món nào không?". Nếu chủ quán bảo "vẫn y nguyên", bạn dùng luôn tờ thực đơn cũ thay vì bắt họ in quyển mới.</p>
+<h2>Khuôn mẫu chuẩn</h2>
+<pre><code class="language-kotlin">val cacheSize = 10L * 1024 * 1024 // 10 MB
+val httpCache = Cache(File(context.cacheDir, &quot;http_cache&quot;), cacheSize)
+
+val client = OkHttpClient.Builder()
+    .cache(httpCache)
+    .build()
+</code></pre>
+<h2>Bẫy &amp; ranh giới</h2>
+<p>OkHttp mặc định <strong>không bật cache</strong> nếu bạn không gắn đối tượng <code>Cache</code> vào <code>OkHttpClient.Builder</code>. Cache HTTP chỉ chạy mặc định với <code>GET</code> và cần máy chủ trả đúng header <code>Cache-Control</code> hoặc <code>ETag</code>. Đừng dùng cache HTTP thay Room khi cần tìm kiếm hoặc sửa dữ liệu offline. Triệu chứng sai cấu hình là app vẫn tải <code>200 OK</code> mỗi lần gọi, hoặc dữ liệu cá nhân bị kẹt bản cũ.</p>
+<h2>Câu hỏi thực chiến</h2>
+<p><strong>Hỏi:</strong> Chỉ gắn <code>Cache</code> vào <code>OkHttpClient</code> là app tự có cache đúng không?
+Tuỳ vào máy chủ. OkHttp chỉ tuân theo header <code>Cache-Control</code> và <code>ETag</code> máy chủ trả về; nếu máy chủ gửi <code>no-store</code>, OkHttp sẽ không lưu.</p>
+<p><strong>Hỏi:</strong> <code>max-age=60</code> khác gì với <code>ETag</code>?
+Trong 60 giây của <code>max-age</code>, app dùng luôn bản trên máy mà không gọi mạng. Hết 60 giây đó, app mới mang <code>ETag</code> lên hỏi máy chủ để nhận <code>304</code> hoặc <code>200</code>.</p>
+<p><strong>Hỏi:</strong> Header <code>stale-while-revalidate</code> giúp gì cho trải nghiệm trên mobile?
+Nó cho phép dùng ngay bản cũ để màn hình không trắng, trong lúc tải bản mới ở nền. Đừng mặc định thư viện mạng hỗ trợ sẵn; trên Android, chắc nhất là hiện bản cũ từ Room rồi làm mới ngầm.</p>
+<p><strong>Hỏi:</strong> Đã có Room Database (Offline-First) rồi thì có cần Cache HTTP nữa không?
+Tuỳ loại dữ liệu. Với ảnh, cấu hình tĩnh hoặc màn hình chỉ đọc, Cache HTTP giúp tiết kiệm băng thông mà không cần viết bảng Room. Kết hợp thêm <a href="system-design-timeout-and-cancellation.html">timeout</a> sẽ rất gọn.</p>
+<h2>Ý bắt buộc khi giải thích lại</h2>
+<ul>
+<li>Phân biệt được giai đoạn dữ liệu còn tươi (<code>max-age</code>, không gọi mạng) và giai đoạn kiểm tra lại (<code>If-None-Match</code> + <code>ETag</code> -&gt; <code>304 Not Modified</code>).</li>
+<li>Giải thích được ý nghĩa của <code>stale-while-revalidate</code> trong việc hiện nhanh bản cũ và cập nhật ngầm.</li>
+<li>Nêu được điều kiện để OkHttp cache hoạt động (gắn <code>Cache</code>, dùng <code>GET</code>, máy chủ trả đúng header).</li>
+<li>Viết lại được khuôn mẫu chuẩn từ trí nhớ.</li>
+</ul>
+<h2>Nguồn</h2>
+<ul>
+<li><a href="https://www.rfc-editor.org/rfc/rfc9111" target="_blank" rel="noopener">RFC 9111: HTTP Caching — IETF (Fielding, Nottingham, Reschke, 2022)</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Caching" target="_blank" rel="noopener">HTTP caching — MDN Web Docs</a></li>
+</ul>
+<h2>Bài liên quan</h2>
+<ul>
+<li><a href="system-design-timeout-and-cancellation.html">Timeout và huỷ yêu cầu</a></li>
+<li><a href="android-retrofit-and-okhttp.html">Retrofit &amp; OkHttp</a></li>
+<li><a href="architecture-offline-first-repository.html">Offline-First Repository &amp; SSOT</a></li>
+</ul>
+<a class="btn" href="https://play.google.com/store/apps/details?id=com.conceptdive&referrer=utm_source%3Dweb%26utm_medium%3Darticle%26utm_campaign%3Dsystem-design-http-caching" target="_blank" rel="noopener">Nghe bài này trong app ConceptDive</a>
+</main>
+<footer>ConceptDive: thư viện khái niệm lập trình, miễn phí, không quảng cáo.</footer>
+</body>
+</html>

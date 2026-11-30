@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Khoá lạc quan và khoá bi quan | ConceptDive</title>
+<meta name="description" content="Hai điện thoại cùng sửa một bản ghi sẽ khiến người lưu sau đè mất phần sửa của người trước. Khoá bi quan chặn ngay từ đầu để chỉ một máy được sửa. Khoá lạc quan cho sửa tự do, rồi kiểm tra số phiên bả">
+<link rel="canonical" href="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-optimistic-vs-pessimistic-locking.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Khoá lạc quan và khoá bi quan | ConceptDive">
+<meta property="og:description" content="Hai điện thoại cùng sửa một bản ghi sẽ khiến người lưu sau đè mất phần sửa của người trước. Khoá bi quan chặn ngay từ đầu để chỉ một máy được sửa. Khoá lạc quan cho sửa tự do, rồi kiểm tra số phiên bả">
+<meta property="og:url" content="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-optimistic-vs-pessimistic-locking.html">
+<meta property="og:image" content="https://dreammaker-studio.github.io/ConceptDive-content/system-design/diagrams/optimistic-vs-pessimistic-locking.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><a href="../index.html">ConceptDive</a></header>
+<main>
+<p class="meta"><a href="../index.html">Thư viện</a> · system design</p>
+<h1>Khoá lạc quan và khoá bi quan</h1>
+<h2>Bản 30 giây</h2>
+<p>Hai điện thoại cùng sửa một bản ghi sẽ khiến người lưu sau đè mất phần sửa của người trước. Khoá bi quan chặn ngay từ đầu để chỉ một máy được sửa. Khoá lạc quan cho sửa tự do, rồi kiểm tra số phiên bản lúc lưu để chặn ghi đè âm thầm.</p>
+<h2>Cần biết trước</h2>
+<ul>
+<li><a href="jvm-race-condition-memory-model.html">Race Condition &amp; Memory Model</a></li>
+</ul>
+<h2>Vấn đề buộc nó ra đời</h2>
+<p>Trong app thực tế, người dùng thường mở một bản ghi rồi mất nhiều phút nhập liệu trước khi bấm lưu. Năm 2002, Martin Fowler và David Rice chỉ ra trong <em>Patterns of Enterprise Application Architecture</em> rằng giữ khoá suốt lúc đó sẽ gây nghẽn.</p>
+<p>Nếu bỏ khoá hoàn toàn, hai người cùng mở một đơn hàng rồi bấm lưu sẽ gây lỗi mất cập nhật (<em>lost update</em>). Bản lưu sau âm thầm đè lên bản lưu trước mà không ai hay biết. Để giải quyết trên HTTP, chuẩn RFC 9110 quy định tiêu đề <code>If-Match</code> và mã lỗi <code>412 Precondition Failed</code>.</p>
+<h2>Nó thực sự là cái gì</h2>
+<p>Khoá lạc quan KHÔNG giữ quyền khoá tài nguyên trên máy chủ. Thực chất, nó kiểm tra số phiên bản hoặc <code>ETag</code> (mã phiên bản tài nguyên) lúc ghi để quyết định có cho lưu không.</p>
+<p>Ngược lại, khoá bi quan cấp quyền độc quyền (<em>exclusive lock</em>) trước khi bạn bắt đầu sửa. Mọi yêu cầu sửa khác đều bị chặn hoặc đứng chờ cho tới khi khoá được nhả.</p>
+<h2>Cơ chế</h2>
+<p><img alt="Hai máy cùng tải bản ghi v1; máy A lưu thành công lên v2, máy B gửi If-Match v1 bị chặn bằng mã 412), (Đánh đổi|optimistic-vs-pessimistic-locking-tradeoff.png|So sánh lợi ích và cái giá phải trả của khoá lạc quan và khoá bi quan trên mobile" src="../system-design/diagrams/optimistic-vs-pessimistic-locking.png"></p>
+<p>Máy A và máy B cùng tải bản ghi phiên bản <code>v1</code> kèm <code>ETag: "v1"</code>. Máy A sửa xong trước, gửi lệnh <code>PUT</code> kèm <code>If-Match: "v1"</code>, máy chủ thấy khớp nên lưu và tăng lên <code>v2</code>.</p>
+<p>Vài giây sau, máy B gửi <code>PUT</code> với <code>If-Match: "v1"</code>, máy chủ so thấy lệch nên trả mã <code>412 Precondition Failed</code>. Lúc này máy B tải lại <code>v2</code> và chuyển sang bước <a href="system-design-sync-conflict-resolution.html">giải xung đột</a>.</p>
+<h2>Đánh đổi</h2>
+<p>Khoá lạc quan cho phép nhiều người đọc và sửa cùng lúc, rất hợp với app mobile mạng chập chờn. Cái giá phải trả là người lưu sau có thể bị từ chối ở phút chót và phải gộp lại dữ liệu.</p>
+<p>Khoá bi quan đảm bảo đã vào sửa là chắc chắn lưu được, tránh công cốc khi tranh chấp cao. Đổi lại, nếu một máy giữ khoá rồi tắt app, người khác bị chặn tới khi khoá hết hạn (<em>timeout</em>).</p>
+<h2>Nguyên lý gốc</h2>
+<p>Phát hiện xung đột ở bước ghi rẻ hơn việc chặn mọi người ở bước đọc, miễn là xác suất đụng độ thấp.</p>
+<h2>Key insight</h2>
+<blockquote>
+<p>Khoá lạc quan không ngăn hai máy cùng sửa, mà chặn bản cũ âm thầm ghi đè bản mới hơn.</p>
+</blockquote>
+<h2>Ví von</h2>
+<p>Khoá bi quan giống như vào phòng họp rồi chốt cửa để người khác đứng ngoài đợi. Khoá lạc quan giống như hai người phô-tô tài liệu về sửa, lúc nộp thư ký kiểm tra xem bản gốc đã đổi chưa.</p>
+<h2>Khuôn mẫu chuẩn</h2>
+<pre><code class="language-kotlin">suspend fun updateNote(id: String, body: NoteBody, etag: String): UpdateResult {
+    val response = noteApi.putNote(id = id, ifMatch = etag, body = body)
+    return when (response.code()) {
+        200 -&gt; UpdateResult.Saved(response.headers()[&quot;ETag&quot;].orEmpty())
+        412 -&gt; UpdateResult.Conflict
+        else -&gt; UpdateResult.Error(response.code())
+    }
+}
+</code></pre>
+<h2>Bẫy &amp; ranh giới</h2>
+<p>Khoá bi quan trên mobile làm nghẽn hàng đợi máy chủ khi điện thoại mất sóng giữa chừng mà chưa kịp nhả khoá. Không dùng khoá lạc quan cho tồn kho hay số dư ví tranh chấp cao, vì lỗi <code>412</code> sẽ làm app thử lại liên tục. Nếu quên gửi <code>If-Match</code>, triệu chứng là mất dữ liệu âm thầm (<em>lost update</em>) mà không có crash log nào.</p>
+<h2>Câu hỏi thực chiến</h2>
+<p><strong>Hỏi:</strong> Có 2 thiết bị cùng gửi thay đổi lên cùng một bản ghi cùng lúc thì sao?
+Tuỳ chiến lược khoá trên máy chủ. Với khoá lạc quan, máy tới trước nâng bản ghi lên <code>v2</code>, máy tới sau gửi <code>If-Match: "v1"</code> nhận mã <code>412</code>. App máy sau phải tải <code>v2</code> về rồi gộp hoặc hỏi người dùng.</p>
+<p><strong>Hỏi:</strong> Khi nhận mã 412, app có nên tự bỏ header If-Match rồi gửi lại luôn không?
+Không, làm vậy là tự phá khoá lạc quan và gây mất cập nhật. Bạn phải tải bản mới nhất về, đối chiếu khác biệt rồi mới gửi lại kèm <code>ETag</code> mới.</p>
+<p><strong>Hỏi:</strong> Tại sao app mobile ít dùng khoá bi quan trực tiếp từ client?
+Vì điện thoại dễ mất sóng, hết pin hoặc bị người dùng vuốt tắt app đột ngột. Nếu client không kịp nhả khoá, bản ghi bị treo cứng tới khi máy chủ tự hết hạn.</p>
+<p><strong>Hỏi:</strong> Dùng khoá lạc quan có cần giữ kết nối mạng liên tục lúc người dùng đang gõ không?
+Không, bạn chỉ cần lưu lại chuỗi <code>ETag</code> hoặc số <code>version</code> lúc tải dữ liệu về. Người dùng có thể tắt mạng gõ cả tiếng rồi lúc có mạng mới gửi kèm <code>ETag</code> đó.</p>
+<h2>Ý bắt buộc khi giải thích lại</h2>
+<ul>
+<li>Phân biệt được cách khoá bi quan chặn từ đầu và khoá lạc quan kiểm tra phiên bản lúc ghi.</li>
+<li>Mô tả được luồng <code>ETag</code>, <code>If-Match</code> và mã <code>412 Precondition Failed</code> khi hai máy cùng sửa.</li>
+<li>Nêu được vì sao mobile ưu tiên khoá lạc quan và khi nào phải dùng khoá bi quan.</li>
+<li>Viết lại được khuôn mẫu chuẩn từ trí nhớ.</li>
+</ul>
+<h2>Nguồn</h2>
+<ul>
+<li><a href="https://martinfowler.com/eaaCatalog/optimisticOfflineLock.html" target="_blank" rel="noopener">Optimistic Offline Lock — Martin Fowler</a></li>
+<li><a href="https://martinfowler.com/eaaCatalog/pessimisticOfflineLock.html" target="_blank" rel="noopener">Pessimistic Offline Lock — Martin Fowler</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/If-Match" target="_blank" rel="noopener">If-Match header — MDN</a></li>
+<li><a href="https://www.rfc-editor.org/rfc/rfc9110" target="_blank" rel="noopener">RFC 9110 HTTP Semantics (412 Precondition Failed)</a></li>
+</ul>
+<h2>Bài liên quan</h2>
+<ul>
+<li><a href="system-design-sync-conflict-resolution.html">Giải xung đột khi đồng bộ</a></li>
+<li><a href="system-design-http-caching.html">Cache HTTP và ETag</a></li>
+<li><a href="jvm-race-condition-memory-model.html">Race Condition &amp; Memory Model</a></li>
+</ul>
+<a class="btn" href="https://play.google.com/store/apps/details?id=com.conceptdive&referrer=utm_source%3Dweb%26utm_medium%3Darticle%26utm_campaign%3Dsystem-design-optimistic-vs-pessimistic-locking" target="_blank" rel="noopener">Nghe bài này trong app ConceptDive</a>
+</main>
+<footer>ConceptDive: thư viện khái niệm lập trình, miễn phí, không quảng cáo.</footer>
+</body>
+</html>

@@ -66,7 +66,7 @@ Không cần. Nếu <a href="android-viewmodel.html">ViewModel</a> đã gom về
 <p><strong>Hỏi:</strong> Vì sao Compose phải dùng MVI?
 Không bắt buộc. Compose chỉ cần luồng dữ liệu một chiều: <code>State</code> đi xuống, sự kiện bấm đi lên. Một <code>UiState</code> chung hợp với Compose vì viết <code>@Preview</code> hay test chỉ cần tạo một đối tượng giả, giống hệt MVVM hiện đại.</p>
 <p><strong>Hỏi:</strong> Khác nhau có mấy đâu?
-Đúng vậy, trên Android hiện nay hai cách viết này khác nhau rất ít, chủ yếu chỉ khác cách đặt tên. Nói thẳng điểm này khi phỏng vấn là điểm cộng lớn, vì nó cho thấy bạn hiểu cơ chế thật chứ không học vẹt.</p>
+Đúng vậy, trên Android hiện nay hai cách viết này khác nhau rất ít, chủ yếu chỉ khác cách đặt tên. Nói thẳng điểm này khi <a href="system-design-mobile-interview-framework.html">phỏng vấn</a> là điểm cộng lớn, vì nó cho thấy bạn hiểu cơ chế thật chứ không học vẹt.</p>
 <p><strong>Hỏi:</strong> Màn hình này nên dùng MVVM hay MVI, làm sao biết?
 Tuỳ vào số nguồn bắn sự kiện vào màn hình và các trạng thái không được phép xuất hiện cùng lúc. Nếu màn hình nhận tin cùng lúc từ người bấm, socket và mạng, lại cần khóa các trạng thái xung đột thì nên dùng MVI. Còn với form hay <a href="android-recyclerview-and-diffutil.html">danh sách</a> một nguồn thì một <code>UiState</code> trong MVVM là vừa đẹp, cứ giữ thống nhất theo chuẩn dự án.</p>
 <h2>Ý bắt buộc khi giải thích lại</h2>

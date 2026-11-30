@@ -21,7 +21,7 @@ Khi nhầm giữa sự kiện một lần và trạng thái đứng yên, ứng 
 ## Vấn đề buộc nó ra đời
 Năm 1975, Akkoyunlu, Ekanadham và Huber chứng minh bài toán Hai vị tướng không có lời giải tuyệt đối. Năm 1978, Jim Gray đặt tên cho bài toán này trong tài liệu "Notes on Data Base Operating Systems". Khi gửi tin qua đường truyền có thể rớt mạng, bên gửi không bao giờ chắc chắn tin đã tới nơi. Vì vậy bạn chỉ có hai cách: gửi lại và chấp nhận tin bị trùng, hoặc không gửi lại và chấp nhận mất tin.
 
-Đến thập niên 2000, các hệ thống truyền tin qua hàng đợi (message queue) và kiến trúc hướng sự kiện (EDA) bùng nổ. Khi mạng chập chờn, cơ chế gửi lại (at-least-once) làm máy chủ nhận trùng lệnh thanh toán hoặc gửi lặp email.
+Đến thập niên 2000, các hệ thống truyền tin qua hàng đợi (message queue) và kiến trúc hướng sự kiện (EDA) bùng nổ. Khi mạng chập chờn, cơ chế gửi lại (at-least-once) làm máy chủ nhận trùng lệnh [thanh toán](concept:system-design-payment-state-machine) hoặc gửi lặp email.
 
 Trên ứng dụng di động, lập trình viên cũng hay cất các thông báo một lần vào chung biến trạng thái màn hình. Khi xoay ngang máy mà quên xóa thông báo, màn hình vẽ lại sẽ đọc biến cũ và bật thông báo lần nữa.
 

@@ -1,7 +1,7 @@
 {
  "version": 1,
- "generatedAt": "2026-11-27T01:52:22+00:00",
- "sourceCommit": "892025a",
+ "generatedAt": "2026-11-30T11:32:09+00:00",
+ "sourceCommit": "0cac130",
  "files": [
   {
    "path": "android/activity-lifecycle.md",
@@ -340,8 +340,8 @@
   },
   {
    "path": "architecture/mvvm-vs-mvi.md",
-   "sha256": "59b0f305da1663bdf1329fec1152875bd641e7b39ade2d6870f7988348c47680",
-   "size": 7814
+   "sha256": "a32b38d977ff144c3eb4d13fa60064dded20c5957b8e5eee3ba8d510d80eef7d",
+   "size": 7866
   },
   {
    "path": "architecture/offline-first-repository.md",
@@ -350,13 +350,13 @@
   },
   {
    "path": "architecture/state-vs-event.md",
-   "sha256": "b75909196bd5a0b7a220a81a85b05bcf64c33801a71acd1c738c84ae9d4892e4",
-   "size": 7934
+   "sha256": "7ae97f252cabd49a908e575ff6c2ee838bd54fb7bd16a638635652fea7215298",
+   "size": 7981
   },
   {
    "path": "collections.json",
-   "sha256": "82fb33196bc91daf4ca1f4aaaa5c108e2e7407d41077fb83e82ee7792a399c95",
-   "size": 87
+   "sha256": "dd78e76e10ca13c1b784d6054225b95c697058f783f4982cb19f696f848cc3e3",
+   "size": 135
   },
   {
    "path": "compose/animation.md",
@@ -672,6 +672,316 @@
    "path": "roadmaps/android.json",
    "sha256": "ac1375c61076892e905eaa20a36a191746518ca43c75dbc271f14022365e8851",
    "size": 26834
+  },
+  {
+   "path": "roadmaps/system-design.json",
+   "sha256": "6ef6ec32509693d14e513bcbba0185fcd4458650935680a45af35c024cf9eb96",
+   "size": 13964
+  },
+  {
+   "path": "system-design/api-versioning-compat.md",
+   "sha256": "0717357db5ca36973524392d5325af24ddbd10ea1204ea17529aba2afa2e4a61",
+   "size": 6559
+  },
+  {
+   "path": "system-design/delivery-guarantees.md",
+   "sha256": "c48c223b4453dec143b30c09f4135bd3c1c4edaae0a5cac136681ca9837eb2a2",
+   "size": 6659
+  },
+  {
+   "path": "system-design/diagrams/api-versioning-compat-traps.png",
+   "sha256": "531926d05882aaf44d59f1fbaab45126834e0c6775b4791ba39a58963ec18980",
+   "size": 168982
+  },
+  {
+   "path": "system-design/diagrams/api-versioning-compat.png",
+   "sha256": "4d471139ee28395712a0b31770efb7bb4ff0c7a8b5f5088e9aa1273d80940d63",
+   "size": 144767
+  },
+  {
+   "path": "system-design/diagrams/cursor-vs-offset-pagination.png",
+   "sha256": "6220d147fd601c0138221067940d57cc02e77d6860d9963b8031466a463fa2ad",
+   "size": 189308
+  },
+  {
+   "path": "system-design/diagrams/delivery-guarantees-two-generals.png",
+   "sha256": "e68319ef3fe7613ab24a6ba79b8153efc94ba8621ad7db7218b667147f7da218",
+   "size": 138922
+  },
+  {
+   "path": "system-design/diagrams/delivery-guarantees.png",
+   "sha256": "d0b8c87b8b90f73419526d2762f2ece11f296be946c00fd2f6e3668f551327cb",
+   "size": 179480
+  },
+  {
+   "path": "system-design/diagrams/event-ordering-and-clocks-traps.png",
+   "sha256": "e6cc163b841adf53970052157e7e251d945635e7adf1f993a441dfceaad33535",
+   "size": 170072
+  },
+  {
+   "path": "system-design/diagrams/event-ordering-and-clocks.png",
+   "sha256": "147046fb877c8985a3c6b284941971bf081afa5c54e1198c066b148b10c361e5",
+   "size": 128335
+  },
+  {
+   "path": "system-design/diagrams/feature-flags-kill-switch-traps.png",
+   "sha256": "c478528205576b0e0bd0bd3739aa29c2515b30917a8598854e3ee2a9dfcb0f54",
+   "size": 172736
+  },
+  {
+   "path": "system-design/diagrams/feature-flags-kill-switch.png",
+   "sha256": "3ec71f5ab7061ee6a86560214c9dfdfa0eaf00da22cb87c10ae576c4aa9e0239",
+   "size": 160473
+  },
+  {
+   "path": "system-design/diagrams/http-caching-etag-flow.png",
+   "sha256": "a898780a3bf63fcbb05e2786e0cd09ebc63aa94ee9f4d62c83151aebf264d335",
+   "size": 161078
+  },
+  {
+   "path": "system-design/diagrams/http-caching-traps.png",
+   "sha256": "6cfe6143ad5c6d99279719824479990ca30acde87fd70e2c385c70a126b1525f",
+   "size": 153732
+  },
+  {
+   "path": "system-design/diagrams/idempotency-key-bay-khoa.png",
+   "sha256": "06d1b28acac45266ea2b6f830ea106f790811dd79ee61745ac8ece352a18068a",
+   "size": 127396
+  },
+  {
+   "path": "system-design/diagrams/idempotency-key-double-charge.png",
+   "sha256": "56fbbb0e956ffbdfbee6d4f9221260f350332784f539c4e1f7b96a1b2677e110",
+   "size": 106335
+  },
+  {
+   "path": "system-design/diagrams/idempotency-key.png",
+   "sha256": "21d2b64ca49d6cb735f2a151ec1ccfaf06661860a0a2a0126c6c2517161d0210",
+   "size": 182363
+  },
+  {
+   "path": "system-design/diagrams/mobile-interview-trap.png",
+   "sha256": "82c2c0eba97431289c4097a633a91b2c4321688e5335e55f10316019b6a6fec0",
+   "size": 172407
+  },
+  {
+   "path": "system-design/diagrams/mobile-observability-signals.png",
+   "sha256": "47f893ae7348d2658c8f64de5c9a8ab6191e543b9ff581f7ddcb0ea5187d264f",
+   "size": 192247
+  },
+  {
+   "path": "system-design/diagrams/mobile-system-design-flow.png",
+   "sha256": "e406d05c2597c3506c9e447aa419cf11707f5648e77201b918803de894301650",
+   "size": 192945
+  },
+  {
+   "path": "system-design/diagrams/observability-average-vs-p99.png",
+   "sha256": "785c8191d72670ffbf7dc2e88433e0711a7812687c7790418754321b67774418",
+   "size": 118209
+  },
+  {
+   "path": "system-design/diagrams/offline-outbox-queue-flow.png",
+   "sha256": "13b05952cd9a9b9b0bfc5f9261b5414568e2011117166f3b71b4912d74f1ac43",
+   "size": 193605
+  },
+  {
+   "path": "system-design/diagrams/offline-outbox-queue-traps.png",
+   "sha256": "ab33d73e41035cbf039f57e52e9c952135a573ef30de869dd756924e0337cc95",
+   "size": 156012
+  },
+  {
+   "path": "system-design/diagrams/optimistic-ui-rollback.png",
+   "sha256": "be521c7ca4455da9d029ba252f20e7d963c1c8f943d5fca60adc4789af699709",
+   "size": 189253
+  },
+  {
+   "path": "system-design/diagrams/optimistic-ui-traps.png",
+   "sha256": "06717f4a29dfbde7cae5a2924c8058894038451f1870a7960d5f4b55729fe8be",
+   "size": 168353
+  },
+  {
+   "path": "system-design/diagrams/optimistic-vs-pessimistic-locking-tradeoff.png",
+   "sha256": "0837d7c87d18301e6f4ef6d557578b1969e070f4d8d4cf200bcf19a224993910",
+   "size": 137861
+  },
+  {
+   "path": "system-design/diagrams/optimistic-vs-pessimistic-locking.png",
+   "sha256": "d127626468fc1dcff1bea2e4e5c72272a887b630642153d4889f7592d47a7294",
+   "size": 171928
+  },
+  {
+   "path": "system-design/diagrams/outbox-and-saga.png",
+   "sha256": "94c41f08d7108384d1f105172a32a25b4b4790b6862d31df79441486868341a0",
+   "size": 199191
+  },
+  {
+   "path": "system-design/diagrams/outbox-dual-write-gap.png",
+   "sha256": "b1adf073bf65f7f8cfed27e7228f343b447f9d5e19cf9921a0b913784203c78b",
+   "size": 128869
+  },
+  {
+   "path": "system-design/diagrams/paging3-remote-mediator-flow.png",
+   "sha256": "17e280ff5ded02a9d6bddbc950f060818cf16a6337ef6391ea30a1d6ebd7f974",
+   "size": 161185
+  },
+  {
+   "path": "system-design/diagrams/payment-state-machine.png",
+   "sha256": "ce39b18331776cc1cc4364dedbd9020f9c890607c589081203235ddeddc42625",
+   "size": 190675
+  },
+  {
+   "path": "system-design/diagrams/payment-timeout-trap.png",
+   "sha256": "ae029b4f524b5d74838f8d16d9ae4c46d57c507bc6f1faf4c0165d3d80685cb7",
+   "size": 113463
+  },
+  {
+   "path": "system-design/diagrams/rate-limiting-retry-storm.png",
+   "sha256": "3a1827cbded60474ea0e3720b9b4e8c914927f5bfa3084a931c5f5153676c42c",
+   "size": 134426
+  },
+  {
+   "path": "system-design/diagrams/rate-limiting.png",
+   "sha256": "afef057527aa8fd2d3442e04cd41cb1871d885feca688ecc1058057d8561a4da",
+   "size": 177655
+  },
+  {
+   "path": "system-design/diagrams/realtime-channel-selection.png",
+   "sha256": "f87f699fca7cd136f7d5f157006c6fc2df25beb30d81058cb5dd91153fbb058d",
+   "size": 180759
+  },
+  {
+   "path": "system-design/diagrams/realtime-foreground-background-switch.png",
+   "sha256": "04952c6405b7e0769255f3027922b636658f8a5381e14088cf5b30e4134f013b",
+   "size": 141585
+  },
+  {
+   "path": "system-design/diagrams/retry-backoff-jitter-traps.png",
+   "sha256": "5275045c7f133b163edd600906e4d303ec4f0d3af57ce1e5de872ace81040365",
+   "size": 150070
+  },
+  {
+   "path": "system-design/diagrams/retry-backoff-jitter-waves.png",
+   "sha256": "fac2cbb0f47b0b1a322d97529331e9aff0354309efedb9f5804f555c289eac02",
+   "size": 130988
+  },
+  {
+   "path": "system-design/diagrams/sync-conflict-resolution-traps.png",
+   "sha256": "4d0dd8f92cc71b17a29288e48f17d662149931da3f88297ee27a9f75f8473d84",
+   "size": 155704
+  },
+  {
+   "path": "system-design/diagrams/sync-conflict-resolution.png",
+   "sha256": "3f67ad2d101efa9c713ceb0591c0a0de916e0d5c908e5b96c2864c50f15637e5",
+   "size": 162192
+  },
+  {
+   "path": "system-design/diagrams/timeout-and-cancellation-traps.png",
+   "sha256": "b865347a9144d323d3e166bf81d100972c95fa6855ac110e3a97968d03157afe",
+   "size": 160965
+  },
+  {
+   "path": "system-design/diagrams/timeout-cancellation-flow.png",
+   "sha256": "6da8a736a596e6c5ef0590702050cc46f05e449560c0f8feef5a75b43bfd8edc",
+   "size": 182195
+  },
+  {
+   "path": "system-design/diagrams/token-refresh-rotation-bug.png",
+   "sha256": "27a7896dfec93b1e80ee2554cf35b11f4d248e6f0519670bb88152d763fc4e0a",
+   "size": 167657
+  },
+  {
+   "path": "system-design/diagrams/token-refresh-single-flight.png",
+   "sha256": "f5b5fd0357fa6da3f909c812f3d06f2fa82e82d9b397f18ffdc516a1dc78bba8",
+   "size": 168298
+  },
+  {
+   "path": "system-design/event-ordering-and-clocks.md",
+   "sha256": "d443a6de569ec13ffb7480a0451d059f37825f0c0de77aee0fe42b71882efd6c",
+   "size": 6425
+  },
+  {
+   "path": "system-design/feature-flags-kill-switch.md",
+   "sha256": "43b277a5b34dd885356ba538d044f3331ab9886dce53c386f245c2b161f25742",
+   "size": 6804
+  },
+  {
+   "path": "system-design/http-caching.md",
+   "sha256": "1346f96923f434d53d6581c6df596dfba9aeab043ff55cbcba23fc8381b097d0",
+   "size": 6286
+  },
+  {
+   "path": "system-design/idempotency-key.md",
+   "sha256": "57eb35ea0a60321c131f023e6f6439307d0b87f825dbe6efc014d71fce92a0dd",
+   "size": 7338
+  },
+  {
+   "path": "system-design/mobile-interview-framework.md",
+   "sha256": "78ef7881d508f9fcf993d7197347a0cd321b3e7f511209c8b9de2ce102505a7c",
+   "size": 6414
+  },
+  {
+   "path": "system-design/mobile-observability.md",
+   "sha256": "337209257e24c19fdc94009173e5aed39a38fada8b84ced4b61dfbd2e462f20f",
+   "size": 6586
+  },
+  {
+   "path": "system-design/offline-outbox-queue.md",
+   "sha256": "98389f35f002af67e6bbabd9e786b4fe22a0b20c7c2d23cf4c7f01439aa7099a",
+   "size": 6905
+  },
+  {
+   "path": "system-design/optimistic-ui.md",
+   "sha256": "363d5fe48d2a5faa19621a11bc2acb1c831c4f083ee27e6f191083cfcbc06f92",
+   "size": 6439
+  },
+  {
+   "path": "system-design/optimistic-vs-pessimistic-locking.md",
+   "sha256": "6e869b271951f23c38f17d84bffa2b98be616c5c742eea83dcf6eaa777e9c334",
+   "size": 6823
+  },
+  {
+   "path": "system-design/outbox-and-saga.md",
+   "sha256": "542e96aedfaae5a1d8598b639bd3d1630794295cdbaea84b4d853ca9aac22293",
+   "size": 6859
+  },
+  {
+   "path": "system-design/pagination.md",
+   "sha256": "0606302b9382ec89ce41d6c162695b4376a78d56d33c60e4544d820429d862be",
+   "size": 6595
+  },
+  {
+   "path": "system-design/payment-state-machine.md",
+   "sha256": "8974dfa618299083db75c418a2f589933dc79fb17bbe9e9f4fa7001482ee1571",
+   "size": 7353
+  },
+  {
+   "path": "system-design/rate-limiting.md",
+   "sha256": "d0c153b324bac1f2eccc771e53f96d4694d70b9b31840ec14ffb7de3f6537dc6",
+   "size": 7312
+  },
+  {
+   "path": "system-design/realtime-polling-websocket-push.md",
+   "sha256": "ed647122c22765711959418aa7b1d50a305142562636c8b0fc852075dad1c032",
+   "size": 6672
+  },
+  {
+   "path": "system-design/retry-backoff-jitter.md",
+   "sha256": "15f93e3240cbf00ddb133384ef4431ab8a25227746a17f3b1b6d9e5266a5f85a",
+   "size": 6837
+  },
+  {
+   "path": "system-design/sync-conflict-resolution.md",
+   "sha256": "caceebe411e8d8f4c78dfbaa203c9108c5352e1a429680d1115cb934a5b4c89a",
+   "size": 6860
+  },
+  {
+   "path": "system-design/timeout-and-cancellation.md",
+   "sha256": "985f772f3e86ea0ef82bfb0d8eccfb2ccba90e7e720431e515af3b3d1ca67b65",
+   "size": 6710
+  },
+  {
+   "path": "system-design/token-refresh-race.md",
+   "sha256": "08e580db5193b01c04f2f1a55d1afbdafdddf9f61d0df31a523c4d7f4a167fff",
+   "size": 6973
   }
  ]
 }

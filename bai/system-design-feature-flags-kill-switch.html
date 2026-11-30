@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feature flag và công tắc tắt khẩn cấp | ConceptDive</title>
+<meta name="description" content="Khi tính năng mới trên app bị lỗi sập màn hình, bạn phải mất nhiều ngày sửa code và chờ cửa hàng duyệt bản mới. Feature flag giấu tính năng sau một biến bật tắt điều khiển từ xa. Nhờ đó, bạn mở dần ch">
+<link rel="canonical" href="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-feature-flags-kill-switch.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Feature flag và công tắc tắt khẩn cấp | ConceptDive">
+<meta property="og:description" content="Khi tính năng mới trên app bị lỗi sập màn hình, bạn phải mất nhiều ngày sửa code và chờ cửa hàng duyệt bản mới. Feature flag giấu tính năng sau một biến bật tắt điều khiển từ xa. Nhờ đó, bạn mở dần ch">
+<meta property="og:url" content="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-feature-flags-kill-switch.html">
+<meta property="og:image" content="https://dreammaker-studio.github.io/ConceptDive-content/system-design/diagrams/feature-flags-kill-switch.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><a href="../index.html">ConceptDive</a></header>
+<main>
+<p class="meta"><a href="../index.html">Thư viện</a> · system design</p>
+<h1>Feature flag và công tắc tắt khẩn cấp</h1>
+<h2>Bản 30 giây</h2>
+<p>Khi tính năng mới trên app bị lỗi sập màn hình, bạn phải mất nhiều ngày sửa code và chờ cửa hàng duyệt bản mới. Feature flag giấu tính năng sau một biến bật tắt điều khiển từ xa. Nhờ đó, bạn mở dần cho 5% người dùng trước và gạt công tắc tắt (<em>kill switch</em>) ngay nếu có sự cố.</p>
+<h2>Cần biết trước</h2>
+<ul>
+<li><a href="system-design-api-versioning-compat.html">Giữ API chạy với bản app cũ</a></li>
+</ul>
+<h2>Vấn đề buộc nó ra đời</h2>
+<p>Trước khi có feature flag, việc đưa code lên máy chủ (<em>deploy</em>) gắn chặt với việc mở tính năng cho người dùng (<em>release</em>). Năm 2017, Pete Hodgson phân tích trên trang Martin Fowler rằng các đội phải nuôi nhánh code dài ngày, gây xung đột gộp nặng nề.</p>
+<p>Trên mobile, rủi ro còn lớn hơn vì bạn không thể thu hồi bản cài đặt đã nằm trên máy người dùng. Khi tính năng mới gây crash hay quá tải, công tắc tắt từ xa là cách duy nhất cô lập lỗi trong vài phút.</p>
+<h2>Nó thực sự là cái gì</h2>
+<p>Feature flag KHÔNG phải là một đống lệnh <code>if/else</code> rải rác khắp dự án. Thực chất, nó là lớp cấu hình động tách quyết định mở tính năng khỏi mã nguồn, luôn kèm giá trị mặc định (<em>safe default</em>).</p>
+<p>Pete Hodgson chia làm 4 loại: <em>Release</em> (tung tính năng), <em>Experiment</em> (A/B test), <em>Ops</em> (tắt khẩn cấp), và <em>Permissioning</em> (mở theo nhóm).</p>
+<h2>Cơ chế</h2>
+<p><img alt="App đọc cấu hình từ xa kết hợp giá trị mặc định trong máy để tung tính năng dần hoặc gạt công tắc tắt ngay khi có lỗi), (Bẫy &amp; ranh giới|feature-flags-kill-switch-traps.png|Luồng sai gọi fetch(0) dính 429 và kích hoạt giữa màn hình đặt cạnh luồng đúng tải ngầm, đặt safe default" src="../system-design/diagrams/feature-flags-kill-switch.png"></p>
+<p>Khi mở app, SDK như Firebase Remote Config tải tập cấu hình mới từ máy chủ và lưu đệm (<em>cache</em>) trên máy. Ở điểm rẽ nhánh, app đọc cờ từ bộ đệm; nếu mất mạng hoặc chưa tải kịp, app dùng mặc định trong code.</p>
+<p>Để tránh giao diện tự đổi giữa lúc người dùng đang thao tác, app thường tải trước rồi kích hoạt (<em>activate</em>) ở lần mở sau. Với công tắc tắt khẩn cấp hay ép cập nhật <a href="system-design-api-versioning-compat.html">bản app cũ</a>, app dùng kênh đẩy thời gian thực để kích hoạt ngay.</p>
+<h2>Đánh đổi</h2>
+<p>Feature flag giảm mạnh rủi ro phát hành và cho phép tắt lỗi nhanh mà không cần cập nhật app. Đổi lại, mỗi cờ nhân đôi số nhánh cần kiểm thử và thành nợ kỹ thuật (<em>toggle rot</em>) nếu không dọn sớm.</p>
+<p>Ngoài ra, cấu hình lưu đệm luôn có độ trễ; nếu ép tải liên tục, SDK sẽ bị máy chủ chặn bằng mã <code>429</code>.</p>
+<h2>Nguyên lý gốc</h2>
+<p>Tách thời điểm đưa code vào sản phẩm khỏi thời điểm mở tính năng để kiểm soát bán kính ảnh hưởng khi có lỗi.</p>
+<h2>Key insight</h2>
+<blockquote>
+<p>Feature flag không phải lệnh rẽ nhánh miễn phí, mà là nợ kỹ thuật có hạn sử dụng cần dọn khi ổn định.</p>
+</blockquote>
+<h2>Ví von</h2>
+<p>Feature flag giống như cầu dao điện lắp riêng cho từng phòng trong nhà. Khi bếp chập điện, bạn gạt riêng cầu dao bếp để cả nhà vẫn có điện, thay vì chờ thợ đập tường đi lại dây.</p>
+<h2>Khuôn mẫu chuẩn</h2>
+<pre><code class="language-kotlin">class FeatureFlags(private val remoteConfig: FirebaseRemoteConfig) {
+    init {
+        remoteConfig.setDefaultsAsync(mapOf(&quot;checkout_v2&quot; to false))
+    }
+
+    fun isCheckoutV2Enabled(): Boolean =
+        remoteConfig.getBoolean(&quot;checkout_v2&quot;)
+
+    suspend fun refresh() {
+        remoteConfig.fetchAndActivate().await()
+    }
+}
+</code></pre>
+<h2>Bẫy &amp; ranh giới</h2>
+<p>Giữ quá nhiều cờ cũ làm số nhánh <code>if/else</code> phình to theo cấp số nhân, tăng kích thước APK và làm code khó đọc. Không dùng cờ phía client làm cổng bảo mật hay phân quyền trả phí, vì người dùng có thể sửa bộ đệm trên máy. Triệu chứng khi cấu hình sai là app dính lỗi <code>429</code> do gọi <code>fetch(0)</code> liên tục, hoặc giao diện đổi bố cục bất ngờ.</p>
+<h2>Câu hỏi thực chiến</h2>
+<p><strong>Hỏi:</strong> Nếu bật công tắc tắt khẩn cấp trên Firebase Remote Config thì bao lâu tất cả máy sẽ tắt theo?
+Không tức thì, tuỳ thuộc thời gian hết hạn bộ đệm (<em>fetch interval</em>) và máy có đang mở mạng hay không. Với lỗi nghiêm trọng, hãy chặn trực tiếp ở máy chủ hoặc dùng cập nhật thời gian thực.</p>
+<p><strong>Hỏi:</strong> Khi người dùng mở app lần đầu trong lúc không có mạng thì cờ sẽ mang giá trị gì?
+Nó dùng giá trị mặc định (<em>default</em>) mà bạn đã đóng gói sẵn trong ứng dụng. Với tính năng mới đang thử nghiệm, luôn đặt mặc định là <code>false</code> để an toàn.</p>
+<p><strong>Hỏi:</strong> Có nên kích hoạt cờ mới ngay giữa lúc người dùng đang ở trong màn hình thanh toán không?
+Không, đổi luồng giữa chừng rất dễ làm hỏng trạng thái màn hình hoặc gây lỗi dữ liệu. Hãy tải cấu hình ngầm rồi chỉ kích hoạt ở lần khởi động app tiếp theo.</p>
+<p><strong>Hỏi:</strong> Sau khi tính năng mới đã mở cho 100% người dùng và chạy ổn định 1 tháng thì nên làm gì?
+Hãy xoá bỏ cờ và nhánh code cũ khỏi mã nguồn ngay. Giữ lại cờ chết (<em>toggle rot</em>) sẽ làm rác dự án và dễ bị ai đó gạt nhầm sau này.</p>
+<h2>Ý bắt buộc khi giải thích lại</h2>
+<ul>
+<li>Giải thích được lợi ích của việc tách thời điểm phát hành code khỏi thời điểm mở tính năng trên mobile.</li>
+<li>Nêu được 4 loại feature flag theo vòng đời và lý do phải dọn dẹp cờ cũ.</li>
+<li>Trình bày được rủi ro độ trễ bộ đệm, lỗi <code>429</code> khi gọi fetch quá dày và việc không dùng cờ client cho bảo mật.</li>
+<li>Viết lại được khuôn mẫu chuẩn từ trí nhớ.</li>
+</ul>
+<h2>Nguồn</h2>
+<ul>
+<li><a href="https://martinfowler.com/articles/feature-toggles.html" target="_blank" rel="noopener">Feature Toggles (aka Feature Flags) — Pete Hodgson, Martin Fowler (2017)</a></li>
+<li><a href="https://firebase.google.com/docs/remote-config" target="_blank" rel="noopener">Firebase Remote Config — Google Developers</a></li>
+</ul>
+<h2>Bài liên quan</h2>
+<ul>
+<li><a href="system-design-api-versioning-compat.html">Giữ API chạy với bản app cũ</a></li>
+<li><a href="system-design-mobile-observability.html">Quan sát app ngoài thực tế</a></li>
+</ul>
+<a class="btn" href="https://play.google.com/store/apps/details?id=com.conceptdive&referrer=utm_source%3Dweb%26utm_medium%3Darticle%26utm_campaign%3Dsystem-design-feature-flags-kill-switch" target="_blank" rel="noopener">Nghe bài này trong app ConceptDive</a>
+</main>
+<footer>ConceptDive: thư viện khái niệm lập trình, miễn phí, không quảng cáo.</footer>
+</body>
+</html>

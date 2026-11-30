@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outbox và Saga | ConceptDive</title>
+<meta name="description" content="Khi đặt hàng phải trừ tiền ở dịch vụ thanh toán rồi giữ kho ở nơi khác, bạn không thể dùng chung giao dịch. Nếu bước sau hỏng mà bước trước đã xong, dữ liệu hai nơi sẽ lệch nhau. Giải pháp là dùng Out">
+<link rel="canonical" href="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-outbox-and-saga.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Outbox và Saga | ConceptDive">
+<meta property="og:description" content="Khi đặt hàng phải trừ tiền ở dịch vụ thanh toán rồi giữ kho ở nơi khác, bạn không thể dùng chung giao dịch. Nếu bước sau hỏng mà bước trước đã xong, dữ liệu hai nơi sẽ lệch nhau. Giải pháp là dùng Out">
+<meta property="og:url" content="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-outbox-and-saga.html">
+<meta property="og:image" content="https://dreammaker-studio.github.io/ConceptDive-content/system-design/diagrams/outbox-dual-write-gap.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><a href="../index.html">ConceptDive</a></header>
+<main>
+<p class="meta"><a href="../index.html">Thư viện</a> · system design</p>
+<h1>Outbox và Saga</h1>
+<h2>Bản 30 giây</h2>
+<p>Khi đặt hàng phải trừ tiền ở dịch vụ thanh toán rồi giữ kho ở nơi khác, bạn không thể dùng chung giao dịch. Nếu bước sau hỏng mà bước trước đã xong, dữ liệu hai nơi sẽ lệch nhau. Giải pháp là dùng <code>Outbox</code> phát sự kiện chắc chắn và <code>Saga</code> chạy bước bù trừ hoàn tiền khi hỏng.</p>
+<h2>Cần biết trước</h2>
+<ul>
+<li><a href="system-design-delivery-guarantees.html">At-least-once và exactly-once</a></li>
+<li><a href="system-design-offline-outbox-queue.html">Hàng đợi gửi khi offline</a></li>
+</ul>
+<h2>Vấn đề buộc nó ra đời</h2>
+<p><img alt="Sập máy ở khe hở giữa bước ghi DB và bước gửi hàng đợi tạo ra đơn hàng ma không ai xử lý), (Cơ chế|outbox-and-saga.png|Outbox ghi sự kiện cùng giao dịch DB cục bộ, còn Saga nối nhiều bước qua các dịch vụ và chạy bước bù trừ khi hỏng" src="../system-design/diagrams/outbox-dual-write-gap.png"></p>
+<p>Năm 1987, Hector Garcia-Molina và Kenneth Salem công bố bài báo <em>Sagas</em> trên <em>ACM SIGMOD Record</em> cho giao dịch kéo dài. Trong cơ sở dữ liệu cũ, giữ khoá tài nguyên quá lâu làm toàn bộ hệ thống bị nghẽn.</p>
+<p>Khi kiến trúc microservices tách mỗi dịch vụ dùng một cơ sở dữ liệu riêng, bài toán càng nặng hơn. Hai dịch vụ không thể gom chung giao dịch ACID, còn giao dịch hai pha (<code>2PC</code>) lại khoá tài nguyên rất nặng.</p>
+<p>Ngoài ra, nếu dịch vụ vừa ghi bảng đơn hàng vừa gửi tin sang hàng đợi, sập máy giữa hai bước sẽ tạo đơn ma. Mô hình <code>Transactional Outbox</code> ra đời để bịt đúng lỗ hổng này.</p>
+<h2>Nó thực sự là cái gì</h2>
+<p><code>Outbox</code> và <code>Saga</code> không phải là cách giả lập giao dịch nguyên tử tức thời trên nhiều máy chủ. Thực chất, <code>Transactional Outbox</code> ghi dữ liệu nghiệp vụ và sự kiện vào chung một giao dịch cục bộ để khỏi rơi tin. Còn <code>Saga</code> là chuỗi giao dịch cục bộ nối tiếp, kèm giao dịch bù trừ chạy ngược lại khi có bước hỏng.</p>
+<h2>Cơ chế</h2>
+<p>Ở bước một, dịch vụ đơn hàng ghi đơn mới và ghi sự kiện vào bảng <code>outbox</code> trong cùng giao dịch cục bộ. Một tiến trình trung gian (<code>Message Relay</code>) đọc bảng <code>outbox</code> rồi đẩy sự kiện sang hàng đợi theo kiểu <a href="system-design-delivery-guarantees.html">at-least-once</a>. Các dịch vụ khác nhận sự kiện để chạy bước kế tiếp theo kiểu tự phối hợp (<em>Choreography</em>) hoặc có bộ điều phối (<em>Orchestration</em>). Nếu bước giữ kho báo hết hàng, <code>Saga</code> kích hoạt giao dịch bù trừ để huỷ đơn và hoàn tiền lại cho khách.</p>
+<h2>Đánh đổi</h2>
+<p>Hệ thống vẫn hoạt động trơn tru và chịu tải cao mà không cần khoá cứng nhiều cơ sở dữ liệu cùng lúc. Đổi lại, dữ liệu chỉ nhất quán sau cùng (<em>eventual consistency</em>), nên người dùng có thể thấy trạng thái "đang xử lý". Bạn cũng phải viết thêm mã bù trừ cho từng bước và chấp nhận độ phức tạp khi gỡ lỗi luồng phân tán.</p>
+<h2>Nguyên lý gốc</h2>
+<p>Thay vì khoá toàn cục để mọi thứ xong cùng lúc, hãy chia thành các bước cục bộ bền vững và chuẩn bị đường lùi.</p>
+<h2>Key insight</h2>
+<blockquote>
+<p><code>Saga</code> không xoá dấu vết như <code>rollback</code> cơ sở dữ liệu, mà chạy một giao dịch mới ngược chiều để bù trừ.</p>
+</blockquote>
+<h2>Ví von</h2>
+<p>Giống như bạn đặt vé máy bay và phòng khách sạn ở hai hãng khác nhau. Nếu khách sạn hết phòng, hãng bay không quay ngược thời gian được mà phải làm thủ tục hoàn vé và trả lại tiền.</p>
+<h2>Bẫy &amp; ranh giới</h2>
+<p>Bẫy lớn nhất là ghi vào cơ sở dữ liệu xong rồi mới gọi thẳng hàng đợi tin nhắn mà bỏ qua bảng <code>outbox</code>. Chỉ cần máy chủ sập đúng khe hở vài mili giây đó, sự kiện sẽ mất và <code>Saga</code> bị treo. Vì <code>Message Relay</code> có thể đẩy trùng tin, mọi bước trong <code>Saga</code> và bước bù trừ phải dùng <a href="system-design-idempotency-key.html">Idempotency key</a>. Triệu chứng khi sai là đơn hàng kẹt mãi ở trạng thái chờ, hoặc khách được hoàn tiền hai lần.</p>
+<h2>Câu hỏi thực chiến</h2>
+<p><strong>Hỏi:</strong> Vì sao ứng dụng mobile cần hiểu <code>Outbox</code> và <code>Saga</code> dù chúng chạy ở backend?
+Vì giao diện mobile phải phản ánh đúng tính nhất quán sau cùng của hệ thống. Thay vì chờ một request trả về "xong hết", ứng dụng nhận trạng thái "đã tiếp nhận" rồi cập nhật dần.</p>
+<p><strong>Hỏi:</strong> <code>Transactional Outbox</code> ở backend khác gì với <a href="system-design-offline-outbox-queue.html">hàng đợi offline</a> trên điện thoại?
+Cùng chung nguyên lý ghi ý định vào cơ sở dữ liệu cục bộ trước khi gửi đi để chống mất việc. Trên điện thoại nó chống mất thao tác khi rớt mạng, còn ở backend nó chống lệch giữa DB và hàng đợi.</p>
+<p><strong>Hỏi:</strong> Nên chọn <code>Choreography</code> (tự phát sự kiện) hay <code>Orchestration</code> (bộ điều phối trung tâm) cho <code>Saga</code>?
+Tuỳ vào số bước trong quy trình. Nếu chỉ có 2–3 dịch vụ đơn giản, <code>Choreography</code> gọn nhẹ và ít phụ thuộc. Nếu quy trình có nhiều bước rẽ nhánh phức tạp, <code>Orchestration</code> giúp bạn nhìn rõ toàn bộ trạng thái tại một chỗ.</p>
+<p><strong>Hỏi:</strong> Giao dịch bù trừ trong <code>Saga</code> bị lỗi mạng thì xử lý thế nào?
+Phải thử lại cho tới khi thành công, không được bỏ qua. Do đó mọi giao dịch bù trừ bắt buộc phải có tính idempotent để chạy lại nhiều lần mà không gây hoàn tiền đúp.</p>
+<h2>Ý bắt buộc khi giải thích lại</h2>
+<ul>
+<li>Giải thích được vì sao không thể vừa ghi DB vừa gửi message broker trực tiếp mà cần bảng Outbox trong cùng giao dịch cục bộ.</li>
+<li>Nêu được cách Saga chia thao tác đa dịch vụ thành các giao dịch cục bộ kèm giao dịch bù trừ khi có bước hỏng.</li>
+<li>Phân biệt được Choreography với Orchestration và nêu được vì sao mọi bước bù trừ phải có tính idempotent.</li>
+</ul>
+<h2>Nguồn</h2>
+<ul>
+<li><a href="https://microservices.io/patterns/data/transactional-outbox.html" target="_blank" rel="noopener">Transactional outbox pattern — microservices.io</a></li>
+<li><a href="https://microservices.io/patterns/data/saga.html" target="_blank" rel="noopener">Saga pattern — microservices.io</a></li>
+</ul>
+<h2>Bài liên quan</h2>
+<ul>
+<li><a href="system-design-delivery-guarantees.html">At-least-once và exactly-once</a></li>
+<li><a href="system-design-offline-outbox-queue.html">Hàng đợi gửi khi offline</a></li>
+<li><a href="system-design-payment-state-machine.html">Luồng thanh toán và đối soát</a></li>
+</ul>
+<a class="btn" href="https://play.google.com/store/apps/details?id=com.conceptdive&referrer=utm_source%3Dweb%26utm_medium%3Darticle%26utm_campaign%3Dsystem-design-outbox-and-saga" target="_blank" rel="noopener">Nghe bài này trong app ConceptDive</a>
+</main>
+<footer>ConceptDive: thư viện khái niệm lập trình, miễn phí, không quảng cáo.</footer>
+</body>
+</html>

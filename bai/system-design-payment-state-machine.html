@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Luồng thanh toán và đối soát | ConceptDive</title>
+<meta name="description" content="Khi bấm thanh toán mà màn hình quay mãi rồi báo lỗi mạng, bạn không biết tiền đã đi hay chưa. Nếu ứng dụng vội báo thất bại và cho bấm lại, người dùng rất dễ bị trừ tiền hai lần. Giải pháp là coi mỗi ">
+<link rel="canonical" href="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-payment-state-machine.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Luồng thanh toán và đối soát | ConceptDive">
+<meta property="og:description" content="Khi bấm thanh toán mà màn hình quay mãi rồi báo lỗi mạng, bạn không biết tiền đã đi hay chưa. Nếu ứng dụng vội báo thất bại và cho bấm lại, người dùng rất dễ bị trừ tiền hai lần. Giải pháp là coi mỗi ">
+<meta property="og:url" content="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-payment-state-machine.html">
+<meta property="og:image" content="https://dreammaker-studio.github.io/ConceptDive-content/system-design/diagrams/payment-state-machine.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><a href="../index.html">ConceptDive</a></header>
+<main>
+<p class="meta"><a href="../index.html">Thư viện</a> · system design</p>
+<h1>Luồng thanh toán và đối soát</h1>
+<h2>Bản 30 giây</h2>
+<p>Khi bấm thanh toán mà màn hình quay mãi rồi báo lỗi mạng, bạn không biết tiền đã đi hay chưa. Nếu ứng dụng vội báo thất bại và cho bấm lại, người dùng rất dễ bị trừ tiền hai lần. Giải pháp là coi mỗi giao dịch như máy trạng thái rõ ràng, hễ không chắc thì hỏi lại máy chủ.</p>
+<h2>Cần biết trước</h2>
+<ul>
+<li><a href="system-design-idempotency-key.html">Idempotency key</a></li>
+<li><a href="system-design-delivery-guarantees.html">At-least-once và exactly-once</a></li>
+</ul>
+<h2>Vấn đề buộc nó ra đời</h2>
+<p>Trước đây, nhiều app coi thanh toán chỉ là lệnh API đồng bộ trả về hai trạng thái: thành công hoặc thất bại. Mô hình hai trạng thái này vỡ ngay khi mạng chập chờn hoặc bước xác thực ngân hàng mất nhiều giây.</p>
+<p>Nếu người dùng đang nhập OTP hay chuyển khoản mà app bị tắt, kết quả trả về màn hình sẽ mất hút. Tiền đã trừ ở ngân hàng nhưng đơn hàng trên hệ thống vẫn kẹt ở trạng thái chưa thanh toán.</p>
+<p>Stripe thiết kế vòng đời <code>PaymentIntent</code> như một máy trạng thái có sẵn bước trung gian <code>processing</code> (đang xử lý). Mọi thay đổi trạng thái đều do máy chủ quyết định và có thể kiểm tra lại bất cứ lúc nào.</p>
+<h2>Nó thực sự là cái gì</h2>
+<p>Thanh toán không phải là một hàm gọi một phát ăn ngay như tải danh sách bài viết. Thực chất, nó là máy trạng thái trên máy chủ, đi qua <code>requires_payment_method</code>, <code>processing</code>, rồi chốt ở <code>succeeded</code>. Ứng dụng di động chỉ là cửa sổ nhìn vào trạng thái đó, tuyệt đối không tự đoán kết quả khi mất mạng.</p>
+<h2>Cơ chế</h2>
+<p><img alt="Mỗi giao dịch đi qua các trạng thái rõ ràng và khi mất phản hồi thì ứng dụng hỏi lại trạng thái thay vì gửi lệnh trừ tiền mới), (Bẫy &amp; ranh giới|payment-timeout-trap.png|So sánh xử lý SocketTimeoutException: báo thất bại cho tạo mã mới sẽ trừ tiền hai lần, còn hỏi lại trạng thái theo mã cũ cho kết quả thật" src="../system-design/diagrams/payment-state-machine.png"></p>
+<p>Trước khi trừ tiền, máy chủ tạo giao dịch có mã riêng ở trạng thái <code>requires_payment_method</code> (chờ phương thức thanh toán). Khi người dùng bấm trả tiền, ứng dụng gửi lệnh kèm <a href="system-design-idempotency-key.html">Idempotency key</a> và giao dịch chuyển sang <code>processing</code>. Nếu rớt mạng, ứng dụng giữ màn hình "đang kiểm tra" rồi gọi API hỏi lại trạng thái theo mã đó. Máy chủ đồng thời nhận webhook từ cổng thanh toán và chạy đối soát định kỳ trước khi chốt <code>succeeded</code>.</p>
+<h2>Đánh đổi</h2>
+<p>Mô hình máy trạng thái giúp hệ thống không bao giờ giao hàng nhầm hay để lọt giao dịch bị trừ tiền oan. Đổi lại, giao diện phức tạp hơn vì phải thêm trạng thái "đang xử lý" và cơ chế hỏi lại kết quả. Phía backend cũng phải xây dựng thêm luồng đối soát giữa sổ nội bộ với ngân hàng.</p>
+<h2>Nguyên lý gốc</h2>
+<p>Quy trình kéo dài qua nhiều hệ thống phải có trạng thái trung gian rõ ràng và một nơi duy nhất để tra cứu.</p>
+<h2>Key insight</h2>
+<blockquote>
+<p>Lỗi hết giờ chờ mạng khi thanh toán không có nghĩa là giao dịch thất bại, mà có nghĩa là kết quả đang chưa rõ.</p>
+</blockquote>
+<h2>Ví von</h2>
+<p>Giống như nộp hồ sơ ở quầy hành chính có mã biên nhận. Khi mất điện, bạn cầm mã biên nhận quay lại hỏi kết quả chứ không nộp bộ hồ sơ thứ hai.</p>
+<h2>Khuôn mẫu chuẩn</h2>
+<pre><code class="language-kotlin">sealed interface PaymentUiState {
+    data object Processing : PaymentUiState
+    data class Succeeded(val receiptId: String) : PaymentUiState
+    data class Unknown(val intentId: String) : PaymentUiState
+}
+
+suspend fun reconcile(api: PaymentApi, intentId: String): PaymentUiState =
+    when (api.getStatus(intentId).status) {
+        &quot;succeeded&quot; -&gt; PaymentUiState.Succeeded(intentId)
+        &quot;processing&quot; -&gt; PaymentUiState.Processing
+        else -&gt; PaymentUiState.Unknown(intentId)
+    }
+</code></pre>
+<h2>Bẫy &amp; ranh giới</h2>
+<p>Bẫy lớn nhất là coi <code>SocketTimeoutException</code> như thanh toán thất bại rồi cho người dùng chuyển lại bằng mã mới. Một lỗi khác là tin kết quả từ ứng dụng để giao hàng, thay vì chờ máy chủ chốt <code>succeeded</code>. Triệu chứng là khách bị trừ tiền hai lần, hoặc đã trừ thẻ nhưng đơn hàng vẫn báo chưa thanh toán.</p>
+<h2>Câu hỏi thực chiến</h2>
+<p><strong>Hỏi:</strong> Chuyển tiền: máy chủ đã nhận và trả phản hồi nhưng phản hồi không tới, máy hiện lỗi, người dùng chuyển lại thì sao?
+Ứng dụng không báo "thất bại" ngay mà giữ trạng thái chờ kiểm tra rồi hỏi lại trạng thái theo mã cũ. Nếu người dùng bấm thử lại, ứng dụng phải gửi kèm đúng <code>Idempotency-Key</code> cũ. Nhờ vậy máy chủ trả lại kết quả <code>succeeded</code> đã lưu mà không trừ tiền lần hai.</p>
+<p><strong>Hỏi:</strong> Khi trạng thái giao dịch đang là <code>processing</code>, ứng dụng có nên giao hàng hay mở khoá gói cước ngay không?
+Không. Theo tài liệu Stripe <code>PaymentIntents</code>, <code>processing</code> nghĩa là tiền chưa chắc đã về tài khoản, nhất là với chuyển khoản ngân hàng. Bạn chỉ được giao hàng khi máy chủ chốt trạng thái <code>succeeded</code>.</p>
+<p><strong>Hỏi:</strong> Người dùng bấm thanh toán xong rồi tắt hẳn ứng dụng, làm sao đơn hàng vẫn được cập nhật thành công?
+Vì máy trạng thái nằm trên máy chủ chứ không nằm trên điện thoại. Cổng thanh toán báo kết quả về máy chủ qua webhook, nên khi mở lại app chỉ cần đọc trạng thái mới.</p>
+<p><strong>Hỏi:</strong> Đối soát (reconciliation) làm gì khi đã có webhook báo kết quả rồi?
+Webhook vẫn có thể bị rớt, trễ hoặc gửi trùng do đặc tính <a href="system-design-delivery-guarantees.html">at-least-once</a>. Tác vụ đối soát định kỳ sẽ so sánh sổ giao dịch với ngân hàng để vá mọi đơn bị kẹt.</p>
+<h2>Ý bắt buộc khi giải thích lại</h2>
+<ul>
+<li>Giải thích được vì sao lỗi timeout khi thanh toán là trạng thái "chưa rõ" chứ không phải "thất bại".</li>
+<li>Nêu được vòng đời trạng thái của giao dịch (requires_payment_method, processing, succeeded) và quy tắc chỉ giao hàng khi succeeded.</li>
+<li>Trình bày được cách ứng dụng hỏi lại trạng thái theo mã giao dịch kết hợp đối soát phía máy chủ.</li>
+<li>Viết lại được khuôn mẫu chuẩn từ trí nhớ.</li>
+</ul>
+<h2>Nguồn</h2>
+<ul>
+<li><a href="https://docs.stripe.com/payments/paymentintents/lifecycle" target="_blank" rel="noopener">How PaymentIntents work — Stripe Docs</a></li>
+<li><a href="https://docs.stripe.com/api/idempotent_requests" target="_blank" rel="noopener">Idempotent requests — Stripe API Docs</a></li>
+</ul>
+<h2>Bài liên quan</h2>
+<ul>
+<li><a href="system-design-idempotency-key.html">Idempotency key</a></li>
+<li><a href="system-design-delivery-guarantees.html">At-least-once và exactly-once</a></li>
+<li><a href="system-design-outbox-and-saga.html">Outbox và Saga</a></li>
+</ul>
+<a class="btn" href="https://play.google.com/store/apps/details?id=com.conceptdive&referrer=utm_source%3Dweb%26utm_medium%3Darticle%26utm_campaign%3Dsystem-design-payment-state-machine" target="_blank" rel="noopener">Nghe bài này trong app ConceptDive</a>
+</main>
+<footer>ConceptDive: thư viện khái niệm lập trình, miễn phí, không quảng cáo.</footer>
+</body>
+</html>

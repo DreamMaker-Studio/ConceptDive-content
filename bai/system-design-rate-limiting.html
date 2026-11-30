@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rate limit và mã 429 | ConceptDive</title>
+<meta name="description" content="Nếu hàng trăm nghìn điện thoại cùng gửi yêu cầu liên tục vì lỗi vòng lặp, máy chủ sẽ quá tải và sập. Máy chủ tự bảo vệ bằng cách đặt hạn mức số yêu cầu theo thời gian và trả về mã 429. Ứng dụng mobile">
+<link rel="canonical" href="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-rate-limiting.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Rate limit và mã 429 | ConceptDive">
+<meta property="og:description" content="Nếu hàng trăm nghìn điện thoại cùng gửi yêu cầu liên tục vì lỗi vòng lặp, máy chủ sẽ quá tải và sập. Máy chủ tự bảo vệ bằng cách đặt hạn mức số yêu cầu theo thời gian và trả về mã 429. Ứng dụng mobile">
+<meta property="og:url" content="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-rate-limiting.html">
+<meta property="og:image" content="https://dreammaker-studio.github.io/ConceptDive-content/system-design/diagrams/rate-limiting.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><a href="../index.html">ConceptDive</a></header>
+<main>
+<p class="meta"><a href="../index.html">Thư viện</a> · system design</p>
+<h1>Rate limit và mã 429</h1>
+<h2>Bản 30 giây</h2>
+<p>Nếu hàng trăm nghìn điện thoại cùng gửi yêu cầu liên tục vì lỗi vòng lặp, máy chủ sẽ quá tải và sập. Máy chủ tự bảo vệ bằng cách đặt hạn mức số yêu cầu theo thời gian và trả về mã <code>429</code>. Ứng dụng mobile phải đọc header <code>Retry-After</code> để lùi lại đúng thời gian yêu cầu thay vì cứ thế gọi tiếp.</p>
+<h2>Cần biết trước</h2>
+<ul>
+<li><a href="system-design-retry-backoff-jitter.html">Thử lại, backoff và jitter</a></li>
+</ul>
+<h2>Vấn đề buộc nó ra đời</h2>
+<p>Trước năm 2012, khi chặn người dùng gọi quá nhiều, mỗi máy chủ lại trả một mã khác nhau như <code>403</code> hay <code>503</code>. Máy khách không phân biệt được mình bị cấm quyền truy cập, máy chủ đang bảo trì, hay chỉ đang gọi quá nhanh.</p>
+<p>Tháng 4/2012, M. Nottingham và R. Fielding xuất bản chuẩn <code>RFC 6585</code> định nghĩa chính thức mã <code>429 Too Many Requests</code> (quá nhiều yêu cầu). Chuẩn này cho phép máy chủ báo rõ lý do từ chối kèm thời gian cần đợi qua header <code>Retry-After</code>.</p>
+<p>Trên di động, lỗi gọi API trong vòng lặp vẽ màn hình dễ biến điện thoại thành cuộc tấn công làm sập máy chủ. Mã <code>429</code> là phanh khẩn cấp giúp máy chủ cắt bớt tải để sống sót.</p>
+<h2>Nó thực sự là cái gì</h2>
+<p><code>Rate limiting</code> (giới hạn tốc độ gọi) không phải là lỗi hỏng máy chủ để ứng dụng cố gắng thử lại ngay lập tức. Thực chất, nó là cơ chế kiểm soát lưu lượng theo hạn mức tính trên từng người dùng, địa chỉ IP hoặc khoá API. Khi chạm trần, máy chủ chủ động từ chối bằng mã <code>429</code> và buộc máy khách phải giảm nhịp gọi.</p>
+<h2>Cơ chế</h2>
+<p><img alt="Khi vượt hạn mức, máy chủ trả về mã 429 kèm Retry-After để ứng dụng lùi lại đúng thời gian yêu cầu), (Bẫy &amp; ranh giới|rate-limiting-retry-storm.png|So sánh thử lại ngay khi gặp 429 làm tăng lưu lượng rác với đọc Retry-After để tạm dừng đúng thời gian chờ" src="../system-design/diagrams/rate-limiting.png"></p>
+<p>Mỗi khi yêu cầu tới, cổng API đếm số lượt gọi của người dùng đó trong một khung thời gian cố định. Nếu vượt ngưỡng, máy chủ trả ngay mã <code>429 Too Many Requests</code> và không xử lý nghiệp vụ bên dưới. Theo MDN và <code>RFC 6585</code>, phản hồi kèm header <code>Retry-After</code> bằng số giây chờ hoặc một mốc thời gian HTTP. Ứng dụng đọc giá trị này, tạm dừng gửi tới khi hết chờ, rồi kết hợp <a href="system-design-retry-backoff-jitter.html">backoff và jitter</a> để gọi lại.</p>
+<h2>Đánh đổi</h2>
+<p>Máy chủ giữ được độ ổn định cho đa số người dùng và chống được lỗi vòng lặp từ các phiên bản app cũ. Đổi lại, người dùng hợp lệ đang thao tác nhanh có thể bị chặn tạm thời nếu hạn mức đặt quá chặt. Theo <code>RFC 6585</code>, phản hồi <code>429</code> không được lưu cache, nên mỗi lần gọi lại vẫn tốn kết nối tới cổng kiểm soát.</p>
+<h2>Nguyên lý gốc</h2>
+<p>Chủ động từ chối bớt lưu lượng vượt ngưỡng ở cửa ngõ để bảo vệ phần lõi hệ thống khỏi sụp đổ dây chuyền.</p>
+<h2>Key insight</h2>
+<blockquote>
+<p>Gặp mã <code>429</code> không phải lúc thử lại nhanh hơn, mà là lệnh dừng bắt buộc để tuân theo thời gian chờ trong <code>Retry-After</code>.</p>
+</blockquote>
+<h2>Ví von</h2>
+<p>Giống như đèn tín hiệu giới hạn số xe vào đường hầm lúc cao điểm. Càng cố bấm còi và chen lên thì cả đoạn đường càng tắc cứng, cách duy nhất để đi tiếp là chờ đèn xanh.</p>
+<h2>Khuôn mẫu chuẩn</h2>
+<pre><code class="language-kotlin">class RateLimitInterceptor : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val response = chain.proceed(chain.request())
+        if (response.code == 429) {
+            val retrySec = response.header(&quot;Retry-After&quot;)?.toLongOrNull() ?: 5L
+            response.close()
+            Thread.sleep(retrySec.coerceAtMost(30L) * 1000L)
+            return chain.proceed(chain.request())
+        }
+        return response
+    }
+}
+</code></pre>
+<h2>Bẫy &amp; ranh giới</h2>
+<p>Bẫy nguy hiểm nhất là gom mã <code>429</code> chung với lỗi mạng tạm thời rồi thử lại ngay lập tức không nghỉ. Hành động đó làm tăng gấp đôi lưu lượng rác và khiến tài khoản người dùng bị khoá lâu hơn. Đừng dùng <code>Thread.sleep</code> chờ quá lâu trên luồng OkHttp; nếu <code>Retry-After</code> lớn như 3600 giây, hãy báo lên màn hình. Triệu chứng khi làm sai là màn hình quay vòng vô tận, pin tụt nhanh và nhật ký máy chủ ngập tràn mã <code>429</code>.</p>
+<h2>Câu hỏi thực chiến</h2>
+<p><strong>Hỏi:</strong> Gặp mã <code>429</code> thì ứng dụng có nên tự thử lại ngay lập tức không?
+Không. Thử lại ngay chỉ khiến máy chủ tiếp tục từ chối và kéo dài thời gian bị chặn. Bạn phải đọc header <code>Retry-After</code> để đợi đúng số giây yêu cầu, hoặc thêm độ trễ ngẫu nhiên nếu không có header đó.</p>
+<p><strong>Hỏi:</strong> Nếu header <code>Retry-After</code> trả về giá trị 3600 giây (1 giờ), ứng dụng nên làm gì?
+Không được treo yêu cầu mạng chờ suốt 1 giờ. Hãy dừng thử lại, lưu mốc thời gian bị chặn lại và hiện thông báo rõ cho người dùng biết họ cần thử lại sau.</p>
+<p><strong>Hỏi:</strong> Tại sao nhiều người dùng cùng một mạng Wi-Fi công ty đôi khi bị dính mã <code>429</code> dù mỗi người chỉ bấm vài lần?
+Vì máy chủ đang đặt hạn mức theo địa chỉ IP thay vì theo tài khoản đăng nhập. Cả văn phòng dùng chung một IP ra ngoài nên tổng số yêu cầu gộp lại vượt trần.</p>
+<p><strong>Hỏi:</strong> Có nên lưu phản hồi <code>429</code> vào HTTP cache của ứng dụng để đỡ gọi lại máy chủ không?
+Không. Chuẩn <code>RFC 6585</code> quy định rõ các bộ nhớ đệm không được phép lưu phản hồi <code>429</code>. Thay vào đó, ứng dụng nên tự ghi nhớ mốc thời gian <code>Retry-After</code> trong bộ nhớ để tạm chặn gửi yêu cầu mới.</p>
+<h2>Ý bắt buộc khi giải thích lại</h2>
+<ul>
+<li>Giải thích được ý nghĩa của mã HTTP 429 Too Many Requests theo RFC 6585 và vai trò của header Retry-After.</li>
+<li>Trình bày được hai định dạng của Retry-After (số giây và mốc thời gian) cùng quy tắc không cache phản hồi 429.</li>
+<li>Chỉ ra được bẫy thử lại ngay khi gặp 429 và cách xử lý khi thời gian Retry-After quá dài trên mobile.</li>
+<li>Viết lại được khuôn mẫu chuẩn từ trí nhớ.</li>
+</ul>
+<h2>Nguồn</h2>
+<ul>
+<li><a href="https://www.rfc-editor.org/rfc/rfc6585" target="_blank" rel="noopener">RFC 6585 Additional HTTP Status Codes, Section 4 — IETF</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429" target="_blank" rel="noopener">429 Too Many Requests — MDN Web Docs</a></li>
+</ul>
+<h2>Bài liên quan</h2>
+<ul>
+<li><a href="system-design-retry-backoff-jitter.html">Thử lại, backoff và jitter</a></li>
+<li><a href="system-design-timeout-and-cancellation.html">Timeout và huỷ yêu cầu</a></li>
+<li><a href="system-design-idempotency-key.html">Idempotency key</a></li>
+</ul>
+<a class="btn" href="https://play.google.com/store/apps/details?id=com.conceptdive&referrer=utm_source%3Dweb%26utm_medium%3Darticle%26utm_campaign%3Dsystem-design-rate-limiting" target="_blank" rel="noopener">Nghe bài này trong app ConceptDive</a>
+</main>
+<footer>ConceptDive: thư viện khái niệm lập trình, miễn phí, không quảng cáo.</footer>
+</body>
+</html>

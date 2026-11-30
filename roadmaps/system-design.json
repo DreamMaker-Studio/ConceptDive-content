@@ -1,0 +1,393 @@
+{
+ "schema": 1,
+ "id": "system-design",
+ "title": {
+  "vi": "Tư duy thiết kế hệ thống cho mobile",
+  "en": "System design mindset for mobile"
+ },
+ "summary": {
+  "vi": "Những câu hỏi \"nếu chuyện này xảy ra thì sao\": nhiều nơi cùng sửa, mạng chập chờn, tiền bị trừ hai lần.",
+  "en": "The \"what if\" questions: many writers, flaky networks, being charged twice."
+ },
+ "groups": [
+  {
+   "id": "conflicts",
+   "title": {
+    "vi": "Nhiều nơi cùng sửa",
+    "en": "Many writers at once"
+   },
+   "question": {
+    "vi": "Hai người cùng sửa một thứ thì ai thắng?",
+    "en": "When two people edit the same thing, who wins?"
+   },
+   "nodes": [
+    {
+     "id": "system-design-optimistic-vs-pessimistic-locking",
+     "article": "system-design-optimistic-vs-pessimistic-locking",
+     "title": {
+      "vi": "Khoá lạc quan và khoá bi quan",
+      "en": "Optimistic vs pessimistic locking"
+     },
+     "why": {
+      "vi": "Hai máy cùng sửa một bản ghi: chặn trước cho chắc, hay cứ sửa rồi phát hiện đụng độ bằng số phiên bản.",
+      "en": "Two devices edit one record: lock it first, or edit freely and detect the clash with a version number."
+     },
+     "docs": [
+      {
+       "label": "developer.mozilla.org/en-US/docs/Web/HTTP/Headers/If-Match",
+       "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/If-Match"
+      }
+     ]
+    },
+    {
+     "id": "system-design-sync-conflict-resolution",
+     "article": "system-design-sync-conflict-resolution",
+     "title": {
+      "vi": "Giải xung đột khi đồng bộ",
+      "en": "Resolving sync conflicts"
+     },
+     "why": {
+      "vi": "Máy offline sửa dữ liệu rồi mới đồng bộ: chọn ghi sau thắng, gộp từng trường, hay để máy chủ quyết.",
+      "en": "A device edits offline and syncs later: last write wins, merge per field, or let the server decide."
+     },
+     "requires": [
+      "system-design-optimistic-vs-pessimistic-locking"
+     ]
+    },
+    {
+     "id": "system-design-event-ordering-and-clocks",
+     "article": "system-design-event-ordering-and-clocks",
+     "title": {
+      "vi": "Thứ tự sự kiện và đồng hồ lệch",
+      "en": "Event ordering and clock skew"
+     },
+     "why": {
+      "vi": "Đồng hồ mỗi máy lệch nhau, nên không thể dựa vào giờ máy để biết việc nào xảy ra trước.",
+      "en": "Every device clock drifts, so device time cannot tell you which change happened first."
+     },
+     "requires": [
+      "system-design-sync-conflict-resolution"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "network",
+   "title": {
+    "vi": "Mạng không ổn định",
+    "en": "Unreliable networks"
+   },
+   "question": {
+    "vi": "Mạng chập chờn thì người dùng nên thấy gì?",
+    "en": "What should users see when the network is flaky?"
+   },
+   "nodes": [
+    {
+     "id": "system-design-timeout-and-cancellation",
+     "article": "system-design-timeout-and-cancellation",
+     "title": {
+      "vi": "Timeout và huỷ yêu cầu",
+      "en": "Timeouts and cancellation"
+     },
+     "why": {
+      "vi": "Yêu cầu không có hạn chót sẽ treo màn hình mãi; huỷ đúng lúc giải phóng kết nối và pin.",
+      "en": "A request without a deadline hangs the screen forever; cancelling on time frees connections and battery."
+     }
+    },
+    {
+     "id": "system-design-retry-backoff-jitter",
+     "article": "system-design-retry-backoff-jitter",
+     "title": {
+      "vi": "Thử lại, backoff và jitter",
+      "en": "Retries, backoff and jitter"
+     },
+     "why": {
+      "vi": "Thử lại ngay lập tức làm máy chủ đang quá tải sập hẳn; giãn dần và thêm độ trễ ngẫu nhiên thì không.",
+      "en": "Retrying at once knocks over an overloaded server; spacing retries out with randomness does not."
+     },
+     "requires": [
+      "system-design-timeout-and-cancellation"
+     ]
+    },
+    {
+     "id": "system-design-optimistic-ui",
+     "article": "system-design-optimistic-ui",
+     "title": {
+      "vi": "Optimistic UI",
+      "en": "Optimistic UI"
+     },
+     "why": {
+      "vi": "Hiện kết quả ngay khi người dùng bấm, rồi hoàn tác nhẹ nhàng nếu máy chủ từ chối.",
+      "en": "Show the result as soon as the user taps, then roll back gracefully if the server refuses."
+     },
+     "requires": [
+      "system-design-retry-backoff-jitter"
+     ]
+    },
+    {
+     "id": "system-design-offline-outbox-queue",
+     "article": "system-design-offline-outbox-queue",
+     "title": {
+      "vi": "Hàng đợi gửi khi offline",
+      "en": "Offline outbox queue"
+     },
+     "why": {
+      "vi": "Ghi thao tác của người dùng vào hàng đợi trên máy, gửi dần khi có mạng, không mất việc nào.",
+      "en": "Store user actions in an on-device queue and send them when the network returns, losing none."
+     }
+    },
+    {
+     "id": "system-design-http-caching",
+     "article": "system-design-http-caching",
+     "title": {
+      "vi": "Cache HTTP và ETag",
+      "en": "HTTP caching and ETag"
+     },
+     "why": {
+      "vi": "Hỏi máy chủ \"có gì mới không\" thay vì tải lại toàn bộ, và hiện bản cũ trong lúc chờ bản mới.",
+      "en": "Ask the server \"anything new?\" instead of downloading everything, and show the old copy meanwhile."
+     },
+     "docs": [
+      {
+       "label": "developer.mozilla.org/en-US/docs/Web/HTTP/Caching",
+       "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Caching"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "exactly-once",
+   "title": {
+    "vi": "Đúng một lần",
+    "en": "Exactly once"
+   },
+   "question": {
+    "vi": "Bấm hai lần có bị trừ tiền hai lần không?",
+    "en": "Does tapping twice charge twice?"
+   },
+   "nodes": [
+    {
+     "id": "system-design-idempotency-key",
+     "article": "system-design-idempotency-key",
+     "title": {
+      "vi": "Idempotency key",
+      "en": "Idempotency keys"
+     },
+     "why": {
+      "vi": "Gắn một mã duy nhất cho mỗi thao tác để máy chủ nhận ra yêu cầu gửi lại và không làm hai lần.",
+      "en": "Tag each operation with a unique key so the server recognises a resend and does not run it twice."
+     },
+     "requires": [
+      "system-design-retry-backoff-jitter"
+     ],
+     "docs": [
+      {
+       "label": "docs.stripe.com/api/idempotent_requests",
+       "url": "https://docs.stripe.com/api/idempotent_requests"
+      }
+     ]
+    },
+    {
+     "id": "system-design-delivery-guarantees",
+     "article": "system-design-delivery-guarantees",
+     "title": {
+      "vi": "At-least-once và exactly-once",
+      "en": "At-least-once vs exactly-once"
+     },
+     "why": {
+      "vi": "Mạng chỉ hứa được \"tới ít nhất một lần\"; \"đúng một lần\" là thứ bạn tự dựng bằng chống trùng.",
+      "en": "Networks can only promise \"at least once\"; \"exactly once\" is something you build with deduplication."
+     },
+     "requires": [
+      "system-design-idempotency-key"
+     ]
+    },
+    {
+     "id": "system-design-payment-state-machine",
+     "article": "system-design-payment-state-machine",
+     "title": {
+      "vi": "Luồng thanh toán và đối soát",
+      "en": "Payment flow and reconciliation"
+     },
+     "why": {
+      "vi": "Coi mỗi giao dịch là một máy trạng thái, khi không chắc thì hỏi lại trạng thái thay vì gửi lại lệnh.",
+      "en": "Treat each payment as a state machine; when unsure, query its status instead of resending the charge."
+     },
+     "requires": [
+      "system-design-idempotency-key",
+      "system-design-delivery-guarantees"
+     ]
+    },
+    {
+     "id": "system-design-outbox-and-saga",
+     "article": "system-design-outbox-and-saga",
+     "title": {
+      "vi": "Outbox và Saga",
+      "en": "Outbox and Saga"
+     },
+     "why": {
+      "vi": "Làm nhiều bước trên nhiều hệ thống mà không có giao dịch chung: ghi sự kiện chắc chắn, có bước bù trừ khi hỏng.",
+      "en": "Run multi-step work across systems without a shared transaction: record events durably, compensate on failure."
+     },
+     "requires": [
+      "system-design-delivery-guarantees",
+      "system-design-offline-outbox-queue"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "realtime",
+   "title": {
+    "vi": "Dữ liệu thời gian thực",
+    "en": "Real-time data"
+   },
+   "question": {
+    "vi": "Làm sao dữ liệu mới tự tới máy?",
+    "en": "How does new data reach the device by itself?"
+   },
+   "nodes": [
+    {
+     "id": "system-design-realtime-polling-websocket-push",
+     "article": "system-design-realtime-polling-websocket-push",
+     "title": {
+      "vi": "Polling, WebSocket và push",
+      "en": "Polling, WebSocket and push"
+     },
+     "why": {
+      "vi": "Chọn cách nhận dữ liệu mới theo độ trễ chấp nhận được, pin và việc app có đang mở hay không.",
+      "en": "Pick how new data arrives by acceptable delay, battery cost and whether the app is open."
+     }
+    },
+    {
+     "id": "system-design-pagination",
+     "article": "system-design-pagination",
+     "title": {
+      "vi": "Phân trang và tải dần",
+      "en": "Pagination and incremental loading"
+     },
+     "why": {
+      "vi": "Danh sách dài phải tải từng trang theo con trỏ, nếu không dữ liệu mới chen vào sẽ làm lặp hoặc mất mục.",
+      "en": "Long lists load page by page with cursors; otherwise new data shifts offsets and duplicates or drops items."
+     }
+    }
+   ]
+  },
+  {
+   "id": "long-lived",
+   "title": {
+    "vi": "Hệ thống sống lâu",
+    "en": "Systems that live long"
+   },
+   "question": {
+    "vi": "App đã phát hành rồi thì sửa sao cho không gãy?",
+    "en": "Once shipped, how do you change things without breaking them?"
+   },
+   "nodes": [
+    {
+     "id": "system-design-token-refresh-race",
+     "article": "system-design-token-refresh-race",
+     "title": {
+      "vi": "Làm mới token khi nhiều request cùng bị 401",
+      "en": "Token refresh when many requests get 401"
+     },
+     "why": {
+      "vi": "Mười request cùng hết hạn token mà mỗi cái tự đi xin token mới thì người dùng bị đăng xuất oan.",
+      "en": "If ten requests hit an expired token and each refreshes on its own, the user gets logged out for nothing."
+     }
+    },
+    {
+     "id": "system-design-rate-limiting",
+     "article": "system-design-rate-limiting",
+     "title": {
+      "vi": "Rate limit và mã 429",
+      "en": "Rate limiting and 429"
+     },
+     "why": {
+      "vi": "Máy chủ giới hạn số yêu cầu để sống sót; app phải đọc mã 429 và Retry-After để lùi lại.",
+      "en": "Servers cap request rates to survive; apps must read 429 and Retry-After and back off."
+     },
+     "requires": [
+      "system-design-retry-backoff-jitter"
+     ],
+     "docs": [
+      {
+       "label": "developer.mozilla.org/en-US/docs/Web/HTTP/Status/429",
+       "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429"
+      }
+     ]
+    },
+    {
+     "id": "system-design-api-versioning-compat",
+     "article": "system-design-api-versioning-compat",
+     "title": {
+      "vi": "Giữ API chạy với bản app cũ",
+      "en": "Keeping APIs compatible with old app versions"
+     },
+     "why": {
+      "vi": "Người dùng không cập nhật app ngay, nên máy chủ phải phục vụ cùng lúc nhiều bản app cũ mới.",
+      "en": "Users do not update right away, so the server must serve many app versions at once."
+     }
+    },
+    {
+     "id": "system-design-feature-flags-kill-switch",
+     "article": "system-design-feature-flags-kill-switch",
+     "title": {
+      "vi": "Feature flag và công tắc tắt khẩn cấp",
+      "en": "Feature flags and kill switches"
+     },
+     "why": {
+      "vi": "Bật tắt tính năng từ xa để tung dần và tắt ngay khi có lỗi, không phải chờ duyệt bản mới.",
+      "en": "Turn features on and off remotely to roll out gradually and switch off bugs without a new release."
+     },
+     "requires": [
+      "system-design-api-versioning-compat"
+     ]
+    },
+    {
+     "id": "system-design-mobile-observability",
+     "article": "system-design-mobile-observability",
+     "title": {
+      "vi": "Quan sát app ngoài thực tế",
+      "en": "Observing apps in the field"
+     },
+     "why": {
+      "vi": "Log, số đo và vết lỗi từ máy người dùng là cách duy nhất biết hệ thống đang chạy thế nào.",
+      "en": "Logs, metrics and traces from user devices are the only way to know how the system really behaves."
+     }
+    }
+   ]
+  },
+  {
+   "id": "interview",
+   "title": {
+    "vi": "Trả lời phỏng vấn",
+    "en": "Answering interviews"
+   },
+   "question": {
+    "vi": "Trả lời câu hỏi thiết kế hệ thống thế nào cho có hệ thống?",
+    "en": "How do you answer a system design question with structure?"
+   },
+   "nodes": [
+    {
+     "id": "system-design-mobile-interview-framework",
+     "article": "system-design-mobile-interview-framework",
+     "title": {
+      "vi": "Khung trả lời system design cho mobile",
+      "en": "A framework for mobile system design answers"
+     },
+     "why": {
+      "vi": "Đi từ yêu cầu, tới API và mô hình dữ liệu, rồi offline, đồng bộ, lỗi mạng và đánh đổi.",
+      "en": "Go from requirements to API and data model, then offline, sync, network failure and trade-offs."
+     },
+     "requires": [
+      "system-design-sync-conflict-resolution",
+      "system-design-offline-outbox-queue",
+      "system-design-idempotency-key"
+     ]
+    }
+   ]
+  }
+ ]
+}

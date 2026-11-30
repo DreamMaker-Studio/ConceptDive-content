@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Làm mới token khi nhiều request cùng bị 401 | ConceptDive</title>
+<meta name="description" content="Khi mở màn hình chính, app thường gọi nhiều API cùng lúc. Nếu thẻ truy cập (access token) hết hạn, cả loạt yêu cầu cùng nhận lỗi 401. Nếu mỗi yêu cầu tự đi xin thẻ mới, máy chủ sẽ tưởng thẻ bị đánh cắ">
+<link rel="canonical" href="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-token-refresh-race.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Làm mới token khi nhiều request cùng bị 401 | ConceptDive">
+<meta property="og:description" content="Khi mở màn hình chính, app thường gọi nhiều API cùng lúc. Nếu thẻ truy cập (access token) hết hạn, cả loạt yêu cầu cùng nhận lỗi 401. Nếu mỗi yêu cầu tự đi xin thẻ mới, máy chủ sẽ tưởng thẻ bị đánh cắ">
+<meta property="og:url" content="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-token-refresh-race.html">
+<meta property="og:image" content="https://dreammaker-studio.github.io/ConceptDive-content/system-design/diagrams/token-refresh-rotation-bug.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><a href="../index.html">ConceptDive</a></header>
+<main>
+<p class="meta"><a href="../index.html">Thư viện</a> · system design</p>
+<h1>Làm mới token khi nhiều request cùng bị 401</h1>
+<h2>Bản 30 giây</h2>
+<p>Khi mở màn hình chính, app thường gọi nhiều API cùng lúc. Nếu thẻ truy cập (access token) hết hạn, cả loạt yêu cầu cùng nhận lỗi 401. Nếu mỗi yêu cầu tự đi xin thẻ mới, máy chủ sẽ tưởng thẻ bị đánh cắp và đăng xuất người dùng oan.</p>
+<h2>Cần biết trước</h2>
+<ul>
+<li><a href="android-retrofit-and-okhttp.html">Retrofit &amp; OkHttp</a></li>
+<li><a href="kotlin-coroutines.html">Coroutines</a></li>
+</ul>
+<h2>Vấn đề buộc nó ra đời</h2>
+<p><img alt="Hai luồng cùng gửi một thẻ làm mới R1 khiến máy chủ phát hiện dùng lại và đăng xuất oan), (Cơ chế|token-refresh-single-flight.png|Nhiều request cùng nhận mã 401 xếp hàng qua khoá duy nhất để chỉ một request đi xin token mới" src="../system-design/diagrams/token-refresh-rotation-bug.png"></p>
+<p>Tháng 10 năm 2012, Dick Hardt xuất bản chuẩn RFC 6749 định nghĩa OAuth 2.0. Để giảm rủi ro lộ phiên, máy chủ cấp thẻ truy cập ngắn hạn và thẻ làm mới (refresh token) dài hạn.</p>
+<p>Nếu kẻ xấu đánh cắp thẻ làm mới tĩnh, chúng có thể sinh thẻ truy cập vô hạn. Vì vậy, RFC 9700 (tháng 1 năm 2025) khuyên xoay vòng thẻ làm mới (refresh token rotation): mỗi thẻ chỉ dùng một lần rồi huỷ.</p>
+<p>Nếu hai luồng cùng gửi một thẻ làm mới cũ, yêu cầu thứ hai sẽ gửi trúng thẻ đã bị huỷ. Máy chủ coi đó là dấu hiệu bị đánh cắp, lập tức thu hồi cả phiên và đăng xuất người dùng oan.</p>
+<h2>Nó thực sự là cái gì</h2>
+<p>Làm mới token an toàn không phải là thêm vòng lặp thử lại khi thấy mã 401. Nó là bài toán đồng bộ hoá một luồng duy nhất (single-flight) kèm kiểm tra lại sau khi lấy khoá (double-checked locking). Chỉ một yêu cầu được gọi API đổi thẻ; các yêu cầu khác chờ và dùng lại thẻ mới.</p>
+<h2>Cơ chế</h2>
+<p>Khi OkHttp nhận mã 401, nó gọi giao diện <code>Authenticator</code>. Bên trong, bạn đặt khoá <code>synchronized</code> hoặc <code>Mutex</code> bọc quanh bước đổi thẻ. Yêu cầu đầu vào khoá, thấy thẻ cũ khớp kho hiện tại nên gọi API đổi thẻ rồi lưu lại. Các yêu cầu sau vào khoá, thấy kho đã có thẻ mới nên bỏ qua bước gọi mạng và gửi lại ngay.</p>
+<h2>Đánh đổi</h2>
+<p>Cách này xoá sổ cảnh đăng xuất oan khi gọi nhiều API song song và giảm tải máy chủ xác thực. Đổi lại, các yêu cầu bị 401 phải đứng chờ nhau tại khoá trong lúc gọi API đổi thẻ. Nếu quên giới hạn số lần thử lại, tài khoản bị khoá vĩnh viễn sẽ tạo vòng lặp 401 vô tận.</p>
+<h2>Nguyên lý gốc</h2>
+<p>Gom tác vụ trùng (single-flight): khi nhiều luồng cùng cần một kết quả đắt đỏ, chỉ chạy một lần rồi chia sẻ lại.</p>
+<h2>Key insight</h2>
+<blockquote>
+<p>Chỉ đặt khoá <code>Mutex</code> quanh hàm đổi thẻ vẫn gây đăng xuất oan nếu yêu cầu đứng chờ không kiểm tra thẻ đã đổi chưa.</p>
+</blockquote>
+<h2>Ví von</h2>
+<p>Mười người cùng thấy bóng đèn cháy. Nếu không bàn nhau, cả mười người đều chạy đi mua bóng mới. Khi chỉ một người đi mua và chín người đợi, người kia thay xong thì tất cả dùng chung đèn sáng.</p>
+<h2>Khuôn mẫu chuẩn</h2>
+<pre><code class="language-kotlin">class TokenAuthenticator(private val store: TokenStore) : Authenticator {
+    override fun authenticate(route: Route?, response: Response): Request? {
+        if (response.priorResponse != null) return null
+        val failed = response.request.header(&quot;Authorization&quot;)
+        val newToken = synchronized(this) {
+            val current = store.accessToken()
+            if (failed != &quot;Bearer $current&quot;) current else store.refreshSync() ?: return null
+        }
+        return response.request.newBuilder()
+            .header(&quot;Authorization&quot;, &quot;Bearer $newToken&quot;).build()
+    }
+}
+</code></pre>
+<h2>Bẫy &amp; ranh giới</h2>
+<p>Trả giá nếu quên kiểm tra <code>priorResponse</code> là vòng lặp 401 liên tục làm cạn pin và dính <a href="system-design-rate-limiting.html">giới hạn 429</a>. Không gắn <code>Authenticator</code> cho chính API làm mới, nếu không lỗi 401 sẽ tự gọi lại chính nó gây deadlock (khoá chết). Triệu chứng khi sai là người dùng bị đăng xuất ngẫu nhiên mỗi khi mở lại app từ nền.</p>
+<h2>Câu hỏi thực chiến</h2>
+<p><strong>Hỏi:</strong> Tại sao trong <code>synchronized</code> phải so sánh <code>failed</code> với <code>current</code> thay vì gọi <code>refreshSync()</code> luôn?
+Vì yêu cầu đầu đã đổi xong thẻ mới rồi mới nhả khoá. Nếu yêu cầu sau không so sánh lại, nó sẽ đổi thêm lần nữa vô ích hoặc làm hỏng chuỗi xoay vòng.</p>
+<p><strong>Hỏi:</strong> Nếu API làm mới token bị mất mạng đúng lúc đang giữ khoá thì sao?
+Các yêu cầu đang chờ sẽ thất bại theo lỗi mạng, nhưng tuyệt đối không được xoá phiên đăng nhập. Chỉ đẩy về màn hình đăng nhập khi máy chủ trả lỗi xác thực rõ ràng, không phải lỗi <a href="system-design-timeout-and-cancellation.html">timeout</a>.</p>
+<p><strong>Hỏi:</strong> Có nên dùng chung một <code>OkHttpClient</code> cho cả API thường và API làm mới token không?
+Không nên. Nếu dùng chung <code>OkHttpClient</code> có <code>TokenAuthenticator</code>, lỗi 401 của chính API làm mới sẽ chui lại vào cùng khối khoá và treo luồng.</p>
+<p><strong>Hỏi:</strong> Làm sao tránh hẳn việc người dùng gặp 401 lúc đang dùng app?
+Bạn có thể chủ động làm mới trước khi thẻ hết hạn khoảng 1 đến 2 phút. Tuy vậy, vẫn phải có <code>Authenticator</code> để đón trường hợp máy chủ thu hồi thẻ sớm hoặc đồng hồ lệch.</p>
+<h2>Ý bắt buộc khi giải thích lại</h2>
+<ul>
+<li>Giải thích được vì sao nhiều request cùng bị 401 trên hệ thống xoay vòng refresh token lại làm người dùng bị đăng xuất oan.</li>
+<li>Trình bày được cơ chế khoá kèm kiểm tra lại thẻ hiện tại (double-checked locking) trong <code>Authenticator</code>.</li>
+<li>Nêu được ranh giới quan trọng: tách client cho API làm mới, chặn vòng lặp bằng <code>priorResponse</code> và không đăng xuất khi gặp lỗi mạng.</li>
+<li>Viết lại được khuôn mẫu chuẩn từ trí nhớ.</li>
+</ul>
+<h2>Nguồn</h2>
+<ul>
+<li><a href="https://www.rfc-editor.org/rfc/rfc6749" target="_blank" rel="noopener">RFC 6749 The OAuth 2.0 Authorization Framework</a></li>
+<li><a href="https://www.rfc-editor.org/rfc/rfc9700" target="_blank" rel="noopener">RFC 9700 OAuth 2.0 Security Best Current Practice</a></li>
+<li><a href="https://lysine.dev/okhttp/features/interceptors/" target="_blank" rel="noopener">Interceptors &amp; Authenticator — OkHttp</a></li>
+</ul>
+<h2>Bài liên quan</h2>
+<ul>
+<li><a href="android-retrofit-and-okhttp.html">Retrofit &amp; OkHttp</a></li>
+<li><a href="kotlin-coroutines.html">Coroutines</a></li>
+<li><a href="system-design-retry-backoff-jitter.html">Thử lại, backoff và jitter</a></li>
+<li><a href="system-design-rate-limiting.html">Rate limit và mã 429</a></li>
+</ul>
+<a class="btn" href="https://play.google.com/store/apps/details?id=com.conceptdive&referrer=utm_source%3Dweb%26utm_medium%3Darticle%26utm_campaign%3Dsystem-design-token-refresh-race" target="_blank" rel="noopener">Nghe bài này trong app ConceptDive</a>
+</main>
+<footer>ConceptDive: thư viện khái niệm lập trình, miễn phí, không quảng cáo.</footer>
+</body>
+</html>

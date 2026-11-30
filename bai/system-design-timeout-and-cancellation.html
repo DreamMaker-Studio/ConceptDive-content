@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timeout và huỷ yêu cầu | ConceptDive</title>
+<meta name="description" content="Khi sóng yếu, một yêu cầu mạng không có hạn chót sẽ treo màn hình mãi và giữ chặt bộ nhớ. Giải pháp là đặt giới hạn thời gian cho từng chặng gọi mạng và huỷ ngay khi người dùng rời màn hình. Nhờ vậy, ">
+<link rel="canonical" href="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-timeout-and-cancellation.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Timeout và huỷ yêu cầu | ConceptDive">
+<meta property="og:description" content="Khi sóng yếu, một yêu cầu mạng không có hạn chót sẽ treo màn hình mãi và giữ chặt bộ nhớ. Giải pháp là đặt giới hạn thời gian cho từng chặng gọi mạng và huỷ ngay khi người dùng rời màn hình. Nhờ vậy, ">
+<meta property="og:url" content="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-timeout-and-cancellation.html">
+<meta property="og:image" content="https://dreammaker-studio.github.io/ConceptDive-content/system-design/diagrams/timeout-cancellation-flow.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><a href="../index.html">ConceptDive</a></header>
+<main>
+<p class="meta"><a href="../index.html">Thư viện</a> · system design</p>
+<h1>Timeout và huỷ yêu cầu</h1>
+<h2>Bản 30 giây</h2>
+<p>Khi sóng yếu, một yêu cầu mạng không có hạn chót sẽ treo màn hình mãi và giữ chặt bộ nhớ. Giải pháp là đặt giới hạn thời gian cho từng chặng gọi mạng và huỷ ngay khi người dùng rời màn hình. Nhờ vậy, app giải phóng kết nối kịp lúc và báo lỗi rõ ràng.</p>
+<h2>Cần biết trước</h2>
+<ul>
+<li><a href="android-retrofit-and-okhttp.html">Retrofit &amp; OkHttp</a></li>
+<li><a href="kotlin-structured-concurrency.html">Structured Concurrency</a></li>
+</ul>
+<h2>Vấn đề buộc nó ra đời</h2>
+<p>Trong Amazon Builders' Library, kỹ sư Marc Brooker chỉ ra rằng gọi mạng thiếu timeout (giới hạn chờ) rất dễ gây sập dây chuyền. Khi máy chủ chậm hoặc gói tin rơi giữa đường, phía gọi cứ đứng chờ mãi, giữ chặt luồng và bộ nhớ.</p>
+<p>Trên điện thoại, người dùng liên tục mở rồi đóng màn hình. Nếu yêu cầu cũ không bị huỷ khi rời màn hình, kết nối vẫn mở ngầm gây tốn pin và trả dữ liệu sai chỗ.</p>
+<h2>Nó thực sự là cái gì</h2>
+<p>Timeout không phải một đồng hồ duy nhất đếm từ lúc bấm nút đến lúc thấy dữ liệu. Thực chất, nó là nhiều mốc cắt ở tầng kết nối và tầng ứng dụng. OkHttp chia thành <code>connectTimeout</code> (bắt tay kết nối), <code>readTimeout</code> (chờ nhận gói tin), <code>writeTimeout</code> (gửi gói tin) và <code>callTimeout</code> (tổng thời gian).</p>
+<h2>Cơ chế</h2>
+<p><img alt="OkHttp chia hạn chót theo pha kết nối, đọc, ghi và đóng socket ngay khi coroutine bị huỷ), (Bẫy &amp; ranh giới|timeout-and-cancellation-traps.png|Bẫy nuốt CancellationException làm socket chạy ngầm đặt cạnh luồng đúng ném lại ngoại lệ huỷ" src="../system-design/diagrams/timeout-cancellation-flow.png"></p>
+<p>Mặc định trong OkHttp, <code>connectTimeout</code>, <code>readTimeout</code> và <code>writeTimeout</code> đều là 10 giây, còn <code>callTimeout</code> là 0 (không giới hạn). Nếu máy chủ nhỏ giọt 1 byte mỗi 9 giây, <code>readTimeout</code> liên tục đặt lại và cuộc gọi kéo dài hàng phút. Khi đặt <code>callTimeout</code> hoặc dùng <code>withTimeout</code> của Kotlin, hệ thống cắt ngang toàn bộ cuộc gọi khi quá hạn. Lúc thoát màn hình, <code>viewModelScope</code> huỷ coroutine, Retrofit gọi <code>Call.cancel()</code> để đóng socket (ổ cắm mạng) ngay.</p>
+<h2>Đánh đổi</h2>
+<p>Đặt timeout ngắn giúp giải phóng tài nguyên nhanh và báo lỗi sớm cho người dùng. Đổi lại, đặt quá ngắn khiến yêu cầu chậm hợp lệ bị cắt oan và kích hoạt <a href="system-design-retry-backoff-jitter.html">thử lại kèm backoff</a> tăng tải máy chủ. Amazon thường chọn timeout theo phân vị độ trễ p99.9 để tỷ lệ cắt nhầm dưới 0.1%.</p>
+<h2>Nguyên lý gốc</h2>
+<p>Mọi tài nguyên dùng chung như kết nối mạng, luồng và pin đều hữu hạn. Tác vụ phụ thuộc bên ngoài phải có hạn chót rõ ràng và đường rút lui khi không còn cần kết quả.</p>
+<h2>Key insight</h2>
+<blockquote>
+<p><code>readTimeout</code> mặc định 10 giây của OkHttp không chặn được cuộc gọi treo nhiều phút nếu thiếu <code>callTimeout</code>.</p>
+</blockquote>
+<h2>Ví von</h2>
+<p>Đặt <code>readTimeout</code> giống quy định "quá 10 phút không thấy bếp mang món ra thì về". Nhưng nếu bếp cứ 9 phút lại mang ra một miếng nhỏ, bạn vẫn kẹt cả buổi nếu thiếu hạn chót tổng <code>callTimeout</code>.</p>
+<h2>Khuôn mẫu chuẩn</h2>
+<pre><code class="language-kotlin">val client = OkHttpClient.Builder()
+    .connectTimeout(10, TimeUnit.SECONDS)
+    .readTimeout(10, TimeUnit.SECONDS)
+    .callTimeout(25, TimeUnit.SECONDS)
+    .build()
+
+suspend fun loadProfile(api: UserApi): Profile = withTimeout(15_000) {
+    api.getProfile()
+}
+</code></pre>
+<h2>Bẫy &amp; ranh giới</h2>
+<p>Bẫy lớn nhất là bọc <code>try-catch(e: Exception)</code> quanh lời gọi mạng rồi nuốt luôn <code>CancellationException</code>. Làm vậy phá cơ chế huỷ của coroutine, khiến yêu cầu cũ vẫn chạy ngầm dù màn hình đã đóng. Ngoài ra, đừng đặt <code>callTimeout</code> quá ngắn khi tải file lớn trên mạng 3G chậm. Triệu chứng là lỗi <code>SocketTimeoutException</code> liên tục ở vùng sóng yếu hoặc cạn nhóm kết nối (<em>connection pool</em>).</p>
+<h2>Câu hỏi thực chiến</h2>
+<p><strong>Hỏi:</strong> Đã có <code>readTimeout</code> 10 giây rồi thì cần gì <code>callTimeout</code> nữa?
+Có, vì <code>readTimeout</code> chỉ đo khoảng lặng giữa hai lần nhận dữ liệu. Nếu mạng nhỏ giọt từng gói nhỏ mỗi vài giây, <code>callTimeout</code> mới là thứ chặn tổng thời gian cuộc gọi.</p>
+<p><strong>Hỏi:</strong> Người dùng bấm tìm kiếm liên tục từng chữ cái, nên xử lý yêu cầu cũ thế nào?
+Huỷ ngay yêu cầu cũ trước khi gửi yêu cầu mới bằng <code>collectLatest</code> hoặc gọi <code>cancel()</code> trên <code>Job</code> cũ. Nếu không huỷ, kết quả từ khoá cũ có thể về sau và ghi đè kết quả mới.</p>
+<p><strong>Hỏi:</strong> Bắt <code>Exception</code> trong <code>ViewModel</code> để hiện lỗi thì có làm hỏng việc huỷ coroutine không?
+Có, vì <code>CancellationException</code> kế thừa <code>Exception</code>. Nếu bắt chung, bạn phải kiểm tra <code>if (e is CancellationException) throw e</code> để ném lại cho coroutine dừng hẳn.</p>
+<p><strong>Hỏi:</strong> Timeout ở phía app có đồng nghĩa máy chủ chưa xử lý yêu cầu không?
+Không. Yêu cầu có thể đã tới máy chủ và chạy xong, chỉ là phản hồi rớt trên đường về. Với thao tác ghi như thanh toán, bạn cần gắn <a href="system-design-idempotency-key.html">idempotency key</a> trước khi gửi lại.</p>
+<h2>Ý bắt buộc khi giải thích lại</h2>
+<ul>
+<li>Phân biệt được <code>connectTimeout</code>, <code>readTimeout</code>, <code>writeTimeout</code> và lý do vẫn cần <code>callTimeout</code>.</li>
+<li>Giải thích được cách <code>viewModelScope</code> huỷ coroutine kéo theo đóng socket mạng khi rời màn hình.</li>
+<li>Nêu được bẫy nuốt <code>CancellationException</code> và lý do timeout ở client không bảo đảm máy chủ chưa chạy.</li>
+<li>Viết lại được khuôn mẫu chuẩn từ trí nhớ.</li>
+</ul>
+<h2>Nguồn</h2>
+<ul>
+<li><a href="https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/" target="_blank" rel="noopener">Timeouts, retries, and backoff with jitter — Amazon Builders&#x27; Library</a></li>
+<li><a href="https://lysine.dev/okhttp/features/calls/" target="_blank" rel="noopener">OkHttp Calls &amp; Timeouts — Square</a></li>
+<li><a href="https://kotlinlang.org/docs/cancellation-and-timeouts.html" target="_blank" rel="noopener">Cancellation and timeouts — Kotlin Docs</a></li>
+</ul>
+<h2>Bài liên quan</h2>
+<ul>
+<li><a href="system-design-retry-backoff-jitter.html">Thử lại, backoff và jitter</a></li>
+<li><a href="android-retrofit-and-okhttp.html">Retrofit &amp; OkHttp</a></li>
+<li><a href="kotlin-structured-concurrency.html">Structured Concurrency</a></li>
+</ul>
+<a class="btn" href="https://play.google.com/store/apps/details?id=com.conceptdive&referrer=utm_source%3Dweb%26utm_medium%3Darticle%26utm_campaign%3Dsystem-design-timeout-and-cancellation" target="_blank" rel="noopener">Nghe bài này trong app ConceptDive</a>
+</main>
+<footer>ConceptDive: thư viện khái niệm lập trình, miễn phí, không quảng cáo.</footer>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Giữ API chạy với bản app cũ | ConceptDive</title>
+<meta name="description" content="Khác với web chỉ cần tải lại trang, người dùng mobile thường giữ bản app cũ hàng tháng trời. Nếu máy chủ đột ngột đổi tên trường JSON hay đổi kiểu dữ liệu, bản app cũ sẽ văng lỗi ngay. Máy chủ chỉ nên">
+<link rel="canonical" href="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-api-versioning-compat.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Giữ API chạy với bản app cũ | ConceptDive">
+<meta property="og:description" content="Khác với web chỉ cần tải lại trang, người dùng mobile thường giữ bản app cũ hàng tháng trời. Nếu máy chủ đột ngột đổi tên trường JSON hay đổi kiểu dữ liệu, bản app cũ sẽ văng lỗi ngay. Máy chủ chỉ nên">
+<meta property="og:url" content="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-api-versioning-compat.html">
+<meta property="og:image" content="https://dreammaker-studio.github.io/ConceptDive-content/system-design/diagrams/api-versioning-compat.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><a href="../index.html">ConceptDive</a></header>
+<main>
+<p class="meta"><a href="../index.html">Thư viện</a> · system design</p>
+<h1>Giữ API chạy với bản app cũ</h1>
+<h2>Bản 30 giây</h2>
+<p>Khác với web chỉ cần tải lại trang, người dùng mobile thường giữ bản app cũ hàng tháng trời. Nếu máy chủ đột ngột đổi tên trường JSON hay đổi kiểu dữ liệu, bản app cũ sẽ văng lỗi ngay. Máy chủ chỉ nên thay đổi theo kiểu cộng thêm, còn app phải biết bỏ qua các trường lạ.</p>
+<h2>Cần biết trước</h2>
+<h2>Vấn đề buộc nó ra đời</h2>
+<p>Trong các hệ thống phân tán sớm, nhiều đội ngũ sinh lớp dữ liệu tự động từ lược đồ cứng (<em>strict schema</em>). Trong bài <em>Tolerant Reader</em>, Martin Fowler chỉ ra rằng máy chủ vừa thêm trường mới, bộ đọc quá chặt đã báo lỗi và sập app.</p>
+<p>Trên mobile, nỗi đau này nặng hơn nhiều vì bạn không thể ép hàng triệu máy cập nhật cùng lúc qua cửa hàng ứng dụng. Stripe giải quyết bằng cách tách thay đổi cộng thêm khỏi bản phát hành lớn định kỳ. Client có thể chọn phiên bản qua tiêu đề <code>Stripe-Version</code>.</p>
+<h2>Nó thực sự là cái gì</h2>
+<p>Tương thích ngược (<em>backward compatibility</em>) KHÔNG phải là giữ nguyên API không bao giờ sửa. Thực chất, nó là hợp đồng hai chiều: máy chủ thêm trường mới song song trường cũ (<em>expand and contract</em>). Phía app dùng mẫu <em>Tolerant Reader</em> (bộ đọc khoan dung): chỉ lấy trường cần thiết và bỏ qua phần dư.</p>
+<p>Khi không thể gộp chung, hệ thống tách phiên bản qua đường dẫn (<code>/v2/orders</code>) hoặc tiêu đề HTTP cho bản app cũ.</p>
+<h2>Cơ chế</h2>
+<p><img alt="Máy chủ áp dụng mở rộng rồi thu hẹp: thêm trường mới song song trường cũ để app 1.0 và app 2.0 cùng chạy mượt), (Bẫy &amp; ranh giới|api-versioning-compat-traps.png|So sánh bộ đọc JSON chặt gây SerializationException với Tolerant Reader dùng ignoreUnknownKeys và nhánh UNKNOWN" src="../system-design/diagrams/api-versioning-compat.png"></p>
+<p>Giả sử bạn muốn đổi trường <code>price</code> (số nguyên) thành <code>amount</code> (đối tượng gồm số tiền và đơn vị). Ở pha mở rộng (<em>expand</em>), máy chủ trả về cả <code>price</code> lẫn <code>amount</code> trong cùng một JSON. Bản app 1.0 vẫn đọc <code>price</code> và lờ đi <code>amount</code>, còn bản app 2.0 đọc <code>amount</code>.</p>
+<p>Khi app 1.0 gần hết người dùng hoặc đã ép cập nhật qua <a href="system-design-feature-flags-kill-switch.html">feature flag</a>, máy chủ sang pha thu hẹp (<em>contract</em>) để xoá <code>price</code>.</p>
+<h2>Đánh đổi</h2>
+<p>Cộng thêm trường giúp bạn phát hành tính năng backend bất cứ lúc nào mà không làm gãy app đang chạy. Đổi lại, gói tin JSON lớn hơn trong giai đoạn chuyển tiếp và máy chủ phải gánh thêm code ánh xạ dữ liệu cũ.</p>
+<p>Nếu tách phiên bản <code>/v1</code>, <code>/v2</code> quá sớm cho mọi thay đổi nhỏ, đội ngũ sẽ kẹt trong việc bảo trì nhiều nhánh API.</p>
+<h2>Nguyên lý gốc</h2>
+<p>Nguyên lý bền vững (<em>Postel's Law</em>): nghiêm ngặt với thứ bạn gửi đi, nhưng khoan dung với thứ bạn nhận vào.</p>
+<h2>Key insight</h2>
+<blockquote>
+<p>Trên mobile, máy chủ không chỉ phục vụ bản app mới nhất mà luôn phục vụ đồng thời nhiều thế hệ app cũ.</p>
+</blockquote>
+<h2>Ví von</h2>
+<p>Đổi API giống như sửa ổ cắm điện trong khách sạn có khách quốc tế. Bạn lắp thêm ổ cắm mới bên cạnh ổ cũ tới khi hết khách dùng phích đời cũ, chứ không tháo phăng ổ cũ ngay.</p>
+<h2>Khuôn mẫu chuẩn</h2>
+<pre><code class="language-kotlin">val networkJson = Json {
+    ignoreUnknownKeys = true
+    coerceInputValues = true
+}
+
+@Serializable
+data class OrderDto(
+    val id: String,
+    val status: String = &quot;UNKNOWN&quot;,
+    val price: Long = 0L
+)
+</code></pre>
+<h2>Bẫy &amp; ranh giới</h2>
+<p>Bộ đọc JSON quá chặt khiến chỉ một trường mới hay một <code>enum</code> mới từ máy chủ cũng đủ làm văng <code>SerializationException</code> trên máy cũ. Không bao giờ xoá trường, đổi kiểu dữ liệu, hay biến trường tuỳ chọn thành bắt buộc trên API đang có bản app cũ gọi. Triệu chứng khi vi phạm là crash tăng vọt trên Crashlytics ngay sau khi backend deploy, dù đội mobile không hề phát hành bản mới.</p>
+<h2>Câu hỏi thực chiến</h2>
+<p><strong>Hỏi:</strong> Backend muốn thêm một giá trị mới vào enum trạng thái đơn hàng, app cũ có bị sập không?
+Có, nếu app cũ giải mã thẳng vào <code>enum class</code> mà không có giá trị dự phòng (<em>fallback</em>). Hãy luôn khai báo nhánh <code>UNKNOWN</code> mặc định khi gặp chuỗi lạ từ máy chủ.</p>
+<p><strong>Hỏi:</strong> Khi nào thì nên tạo hẳn API <code>/v2</code> thay vì thêm trường vào <code>/v1</code>?
+Chỉ khi bạn đổi hẳn mô hình nghiệp vụ mà không thể giữ song song trên cùng một JSON. Với việc thêm hay đổi tên trường đơn lẻ, cứ dùng kiểu mở rộng rồi thu hẹp.</p>
+<p><strong>Hỏi:</strong> Làm sao để cuối cùng cũng xoá được API cũ mà không bị kẹt mãi?
+Theo dõi tỷ lệ gọi API theo phiên bản app trên máy chủ. Khi bản cũ còn quá ít người dùng, bật ép cập nhật (<em>force update</em>) kèm thông báo rõ ràng trước khi tắt luồng cũ.</p>
+<p><strong>Hỏi:</strong> Bật <code>ignoreUnknownKeys = true</code> có che giấu lỗi gõ sai tên trường lúc phát triển không?
+Có thể, vì app sẽ im lặng dùng giá trị mặc định nếu backend gõ sai tên trường. Bạn vẫn cần viết test hợp đồng (<em>contract test</em>) để kiểm tra khớp tên trường giữa hai bên.</p>
+<h2>Ý bắt buộc khi giải thích lại</h2>
+<ul>
+<li>Giải thích được vì sao mobile khó cập nhật đồng loạt và cần giữ tương thích ngược.</li>
+<li>Mô tả được hai pha mở rộng (<em>expand</em>) và thu hẹp (<em>contract</em>) khi đổi cấu trúc dữ liệu.</li>
+<li>Nêu được nguyên tắc <em>Tolerant Reader</em> và cách xử lý giá trị <code>enum</code> lạ trên app cũ.</li>
+<li>Viết lại được khuôn mẫu chuẩn từ trí nhớ.</li>
+</ul>
+<h2>Nguồn</h2>
+<ul>
+<li><a href="https://martinfowler.com/bliki/TolerantReader.html" target="_blank" rel="noopener">Tolerant Reader — Martin Fowler</a></li>
+<li><a href="https://docs.stripe.com/api/versioning" target="_blank" rel="noopener">API Versioning — Stripe Documentation</a></li>
+</ul>
+<h2>Bài liên quan</h2>
+<ul>
+<li><a href="system-design-feature-flags-kill-switch.html">Feature flag và công tắc tắt khẩn cấp</a></li>
+<li><a href="system-design-http-caching.html">Cache HTTP và ETag</a></li>
+</ul>
+<a class="btn" href="https://play.google.com/store/apps/details?id=com.conceptdive&referrer=utm_source%3Dweb%26utm_medium%3Darticle%26utm_campaign%3Dsystem-design-api-versioning-compat" target="_blank" rel="noopener">Nghe bài này trong app ConceptDive</a>
+</main>
+<footer>ConceptDive: thư viện khái niệm lập trình, miễn phí, không quảng cáo.</footer>
+</body>
+</html>

@@ -73,7 +73,7 @@ Không cần. Nếu [ViewModel](concept:android-viewmodel) đã gom về một `
 Không bắt buộc. Compose chỉ cần luồng dữ liệu một chiều: `State` đi xuống, sự kiện bấm đi lên. Một `UiState` chung hợp với Compose vì viết `@Preview` hay test chỉ cần tạo một đối tượng giả, giống hệt MVVM hiện đại.
 
 **Hỏi:** Khác nhau có mấy đâu?
-Đúng vậy, trên Android hiện nay hai cách viết này khác nhau rất ít, chủ yếu chỉ khác cách đặt tên. Nói thẳng điểm này khi phỏng vấn là điểm cộng lớn, vì nó cho thấy bạn hiểu cơ chế thật chứ không học vẹt.
+Đúng vậy, trên Android hiện nay hai cách viết này khác nhau rất ít, chủ yếu chỉ khác cách đặt tên. Nói thẳng điểm này khi [phỏng vấn](concept:system-design-mobile-interview-framework) là điểm cộng lớn, vì nó cho thấy bạn hiểu cơ chế thật chứ không học vẹt.
 
 **Hỏi:** Màn hình này nên dùng MVVM hay MVI, làm sao biết?
 Tuỳ vào số nguồn bắn sự kiện vào màn hình và các trạng thái không được phép xuất hiện cùng lúc. Nếu màn hình nhận tin cùng lúc từ người bấm, socket và mạng, lại cần khóa các trạng thái xung đột thì nên dùng MVI. Còn với form hay [danh sách](concept:android-recyclerview-and-diffutil) một nguồn thì một `UiState` trong MVVM là vừa đẹp, cứ giữ thống nhất theo chuẩn dự án.

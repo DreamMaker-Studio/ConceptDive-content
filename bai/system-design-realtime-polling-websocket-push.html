@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Polling, WebSocket và push | ConceptDive</title>
+<meta name="description" content="Khi có tin mới, app không thể bắt người dùng kéo làm mới mãi. Có ba cách nhận dữ liệu: hỏi lặp (polling), mở ống hai chiều (WebSocket), hoặc đánh thức nền (push). Chọn cách nào tuỳ vào độ trễ, pin và ">
+<link rel="canonical" href="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-realtime-polling-websocket-push.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Polling, WebSocket và push | ConceptDive">
+<meta property="og:description" content="Khi có tin mới, app không thể bắt người dùng kéo làm mới mãi. Có ba cách nhận dữ liệu: hỏi lặp (polling), mở ống hai chiều (WebSocket), hoặc đánh thức nền (push). Chọn cách nào tuỳ vào độ trễ, pin và ">
+<meta property="og:url" content="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-realtime-polling-websocket-push.html">
+<meta property="og:image" content="https://dreammaker-studio.github.io/ConceptDive-content/system-design/diagrams/realtime-channel-selection.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><a href="../index.html">ConceptDive</a></header>
+<main>
+<p class="meta"><a href="../index.html">Thư viện</a> · system design</p>
+<h1>Polling, WebSocket và push</h1>
+<h2>Bản 30 giây</h2>
+<p>Khi có tin mới, app không thể bắt người dùng kéo làm mới mãi. Có ba cách nhận dữ liệu: hỏi lặp (polling), mở ống hai chiều (WebSocket), hoặc đánh thức nền (push). Chọn cách nào tuỳ vào độ trễ, pin và việc app có đang mở hay không.</p>
+<h2>Cần biết trước</h2>
+<ul>
+<li><a href="android-tcp-stream-framing.html">TCP Stream Framing</a></li>
+<li><a href="android-crashlytics-and-fcm.html">Crashlytics &amp; FCM</a></li>
+</ul>
+<h2>Vấn đề buộc nó ra đời</h2>
+<p>Trước khi có WebSocket, HTTP chỉ cho phép máy khách hỏi trước rồi máy chủ mới trả lời. Các ứng dụng cần cập nhật tức thì phải hỏi lặp liên tục hoặc giữ yêu cầu mở lâu (long polling). Cách này lặp tiêu đề HTTP nặng nề và làm nghẽn máy chủ khi nhiều máy cùng hỏi.</p>
+<p>Tháng 12 năm 2011, Ian Fette và Alexey Melnikov xuất bản chuẩn RFC 6455 định nghĩa WebSocket. Nó nâng cấp một kết nối TCP thành kênh hai chiều để hai bên tự đẩy tin bất kỳ lúc nào.</p>
+<p>Trên điện thoại, nếu 50 app cùng giữ 50 ống WebSocket chạy nền, chip mạng sẽ thức mãi và cạn pin. Vì vậy, Android dùng Google Play Services giữ một kết nối nền chung cho mọi app qua Firebase Cloud Messaging (FCM).</p>
+<h2>Nó thực sự là cái gì</h2>
+<p>Ba cơ chế này không phải ba đời công nghệ thay thế nhau. Chúng là ba điểm đánh đổi trên trục độ trễ và năng lượng. Polling dùng HTTP từng nhịp, WebSocket giữ ống TCP riêng khi app mở, còn push mượn ống chung khi app ngủ.</p>
+<h2>Cơ chế</h2>
+<p><img alt="So sánh cách hoạt động của polling, WebSocket khi mở app và push qua kết nối chung khi app ngủ nền), (Đánh đổi|realtime-foreground-background-switch.png|Vòng đời chuyển kênh từ WebSocket khi mở app sang FCM khi xuống nền và gọi API lấy bù khi mở lại" src="../system-design/diagrams/realtime-channel-selection.png"></p>
+<p>Với polling, app đặt hẹn giờ gọi API định kỳ rồi đóng yêu cầu. Với WebSocket, app gửi tiêu đề <code>Upgrade: websocket</code>, máy chủ đáp mã <code>101 Switching Protocols</code> để trao đổi khung tin hai chiều. Với push, máy chủ gửi tin tới FCM để Google Play Services nhận qua ống chung và đánh thức app. Nhờ vậy, app ngủ nền vẫn nhận được tín hiệu tải dữ liệu mới.</p>
+<h2>Đánh đổi</h2>
+<p>Polling đơn giản và dùng được <a href="system-design-http-caching.html">cache HTTP</a>, nhưng trễ và tốn lưu lượng nếu hỏi quá dày. WebSocket cho độ trễ thấp khi chat, nhưng bạn phải tự viết code nối lại và giữ nhịp sống (heartbeat). Push tiết kiệm pin nhất khi chạy nền, nhưng không giữ thứ tự và có thể bị hoãn khi máy vào Doze Mode.</p>
+<h2>Nguyên lý gốc</h2>
+<p>Ghép kênh dùng chung (multiplexing) ở tầng hệ điều hành: dồn nhiều tiến trình vào một kết nối duy nhất để tiết kiệm tài nguyên.</p>
+<h2>Key insight</h2>
+<blockquote>
+<p>Giữ WebSocket chạy nền 24/7 không làm app nhanh hơn, mà chỉ làm hệ điều hành giết tiến trình và đốt pin vô ích.</p>
+</blockquote>
+<h2>Ví von</h2>
+<p>Polling giống việc cứ năm phút bạn ra cổng xem có thư không. WebSocket giống mở sẵn cuộc gọi điện thoại để nói liên tục. Push giống việc bạn đi ngủ, có thư thì bảo vệ chung cư bấm chuông gọi dậy.</p>
+<h2>Khuôn mẫu chuẩn</h2>
+<pre><code class="language-kotlin">fun connectSocket(client: OkHttpClient, url: String, onMessage: (String) -&gt; Unit): WebSocket {
+    val request = Request.Builder().url(url).build()
+    return client.newWebSocket(request, object : WebSocketListener() {
+        override fun onMessage(webSocket: WebSocket, text: String) {
+            onMessage(text)
+        }
+        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+            webSocket.cancel()
+        }
+    })
+}
+</code></pre>
+<h2>Bẫy &amp; ranh giới</h2>
+<p>Trả giá lớn nhất của WebSocket và polling dày là pin vì chip mạng liên tục chuyển sang trạng thái hoạt động. Không dùng WebSocket cho dữ liệu đổi chậm như trạng thái đơn hàng, và không giữ nó mở khi app xuống nền. Triệu chứng khi sai là máy nóng, app đứng đầu báo cáo pin, hoặc kết nối chết im lìm sau khi đổi Wi-Fi sang 4G.</p>
+<h2>Câu hỏi thực chiến</h2>
+<p><strong>Hỏi:</strong> Làm màn hình chat thì nên dùng WebSocket hay FCM push?
+Dùng cả hai tuỳ trạng thái app. Khi đang mở màn hình chat, dùng WebSocket để tin hiện tức thì; khi xuống nền, đóng nó và dùng FCM.</p>
+<p><strong>Hỏi:</strong> Màn hình theo dõi đơn hàng cập nhật mỗi 30 giây thì có cần WebSocket không?
+Không cần. Độ trễ 30 giây chịu được bằng polling kèm <a href="system-design-timeout-and-cancellation.html">timeout</a>, vừa ít lỗi nối lại vừa nhẹ máy chủ.</p>
+<p><strong>Hỏi:</strong> Vì sao đi vào thang máy xong ra ngoài, WebSocket không nhận được tin nữa?
+Vì kết nối TCP đã đứt âm thầm nhưng app chưa biết nếu thiếu gói kiểm tra nhịp sống (ping/pong). Bạn cần tự phát hiện đứt, nối lại có độ trễ giãn dần và gọi API lấy bù tin sót.</p>
+<p><strong>Hỏi:</strong> Có nên gửi toàn bộ nội dung tin nhắn lớn thẳng qua FCM push không?
+Không nên. Push có giới hạn dung lượng nhỏ và dễ sai thứ tự, nên chỉ dùng làm tín hiệu báo app tự gọi API đồng bộ.</p>
+<h2>Ý bắt buộc khi giải thích lại</h2>
+<ul>
+<li>Phân biệt được ba cơ chế polling, WebSocket và push theo độ trễ, pin và trạng thái app.</li>
+<li>Giải thích được vì sao FCM tiết kiệm pin hơn việc mỗi app tự mở một WebSocket chạy nền.</li>
+<li>Nêu được quy tắc phối hợp: WebSocket khi đang mở màn hình cần tức thì, đóng khi xuống nền và dùng push thay thế.</li>
+<li>Viết lại được khuôn mẫu chuẩn từ trí nhớ.</li>
+</ul>
+<h2>Nguồn</h2>
+<ul>
+<li><a href="https://www.rfc-editor.org/rfc/rfc6455" target="_blank" rel="noopener">RFC 6455 The WebSocket Protocol</a></li>
+<li><a href="https://firebase.google.com/docs/cloud-messaging/fcm-architecture" target="_blank" rel="noopener">FCM Architectural Overview — Firebase</a></li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API" target="_blank" rel="noopener">The WebSocket API — MDN</a></li>
+</ul>
+<h2>Bài liên quan</h2>
+<ul>
+<li><a href="android-tcp-stream-framing.html">TCP Stream Framing</a></li>
+<li><a href="android-crashlytics-and-fcm.html">Crashlytics &amp; FCM</a></li>
+<li><a href="system-design-pagination.html">Phân trang và tải dần</a></li>
+<li><a href="system-design-mobile-observability.html">Quan sát app ngoài thực tế</a></li>
+</ul>
+<a class="btn" href="https://play.google.com/store/apps/details?id=com.conceptdive&referrer=utm_source%3Dweb%26utm_medium%3Darticle%26utm_campaign%3Dsystem-design-realtime-polling-websocket-push" target="_blank" rel="noopener">Nghe bài này trong app ConceptDive</a>
+</main>
+<footer>ConceptDive: thư viện khái niệm lập trình, miễn phí, không quảng cáo.</footer>
+</body>
+</html>
