@@ -42,7 +42,7 @@ Thay vì khoá toàn cục để mọi thứ xong cùng lúc, hãy chia thành c
 > `Saga` không xoá dấu vết như `rollback` cơ sở dữ liệu, mà chạy một giao dịch mới ngược chiều để bù trừ.
 
 ## Ví von
-Giống như bạn đặt vé máy bay và phòng khách sạn ở hai hãng khác nhau. Nếu khách sạn hết phòng, hãng bay không quay ngược thời gian được mà phải làm thủ tục hoàn vé và trả lại tiền.
+Giống như bạn đặt vé máy bay và [phòng khách sạn](concept:system-design-case-hotel-reservation) ở hai hãng khác nhau. Nếu khách sạn hết phòng, hãng bay không quay ngược thời gian được mà phải làm thủ tục hoàn vé và trả lại tiền.
 
 ## Bẫy & ranh giới
 Bẫy lớn nhất là ghi vào cơ sở dữ liệu xong rồi mới gọi thẳng hàng đợi tin nhắn mà bỏ qua bảng `outbox`. Chỉ cần máy chủ sập đúng khe hở vài mili giây đó, sự kiện sẽ mất và `Saga` bị treo. Vì `Message Relay` có thể đẩy trùng tin, mọi bước trong `Saga` và bước bù trừ phải dùng [Idempotency key](concept:system-design-idempotency-key). Triệu chứng khi sai là đơn hàng kẹt mãi ở trạng thái chờ, hoặc khách được hoàn tiền hai lần.

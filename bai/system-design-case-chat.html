@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thiết kế app chat | ConceptDive</title>
+<meta name="description" content="Đề bài yêu cầu thiết kế app nhắn tin có trạng thái đã gửi, đã nhận, đã xem và gửi được lúc offline. Ba thách thức lõi là giữ đúng thứ tự, không gửi trùng và tiết kiệm pin ở nền.">
+<link rel="canonical" href="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-case-chat.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Thiết kế app chat | ConceptDive">
+<meta property="og:description" content="Đề bài yêu cầu thiết kế app nhắn tin có trạng thái đã gửi, đã nhận, đã xem và gửi được lúc offline. Ba thách thức lõi là giữ đúng thứ tự, không gửi trùng và tiết kiệm pin ở nền.">
+<meta property="og:url" content="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-case-chat.html">
+<meta property="og:image" content="https://dreammaker-studio.github.io/ConceptDive-content/system-design/diagrams/case-chat-arch.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><a href="../index.html">ConceptDive</a></header>
+<main>
+<p class="meta"><a href="../index.html">Thư viện</a> · system design</p>
+<h1>Thiết kế app chat</h1>
+<h2>Bản 30 giây</h2>
+<p>Đề bài yêu cầu thiết kế app nhắn tin có trạng thái đã gửi, đã nhận, đã xem và gửi được lúc offline. Ba thách thức lõi là giữ đúng thứ tự, không gửi trùng và tiết kiệm pin ở nền.</p>
+<h2>Cần biết trước</h2>
+<ul>
+<li><a href="system-design-realtime-polling-websocket-push.html">Polling, WebSocket và push</a></li>
+<li><a href="system-design-offline-outbox-queue.html">Hàng đợi gửi khi offline</a></li>
+<li><a href="system-design-event-ordering-and-clocks.html">Thứ tự sự kiện và đồng hồ lệch</a></li>
+<li><a href="system-design-mobile-interview-framework.html">Khung trả lời system design cho mobile</a></li>
+</ul>
+<h2>Vấn đề buộc nó ra đời</h2>
+<p>Mạng di động thường đứt đột ngột khi vào thang máy hoặc chuyển Wi-Fi sang 4G. Nếu chờ máy chủ phản hồi mới hiện tin, nút gửi sẽ treo và người dùng bấm gửi lại.</p>
+<p>Đồng hồ giữa hai điện thoại thường lệch nhau, nên xếp tin theo giờ máy khách sẽ đảo lộn mạch hội thoại. Ngoài ra, giữ kết nối liên tục ở nền sẽ bị Android và iOS cắt để tiết kiệm pin.</p>
+<p>Vì vậy, app chat phải tách kênh nhận tin theo trạng thái app, lưu hàng đợi cục bộ và gắn mã máy khách.</p>
+<h2>Nó thực sự là cái gì</h2>
+<p>App chat KHÔNG phải mở kết nối rồi đẩy chuỗi chữ qua lại. Nó là bộ đồng bộ nhật ký sự kiện: giữ thứ tự, chống trùng lặp và khớp trạng thái trên mạng không tin cậy.</p>
+<h2>Cơ chế</h2>
+<p><img alt="Kiến trúc app chat kết hợp WebSocket khi mở app, push khi chạy nền và bảng outbox cục bộ), (Cơ chế|case-chat-offline-send.png|Trình tự gửi tin nhắn lúc mất mạng, thử lại có mã chống trùng và nhận xác nhận từ máy chủ), (Đánh đổi|case-chat-state-machine.png|Máy trạng thái của một tin nhắn từ đang gửi, đã gửi, đã nhận tới đã xem hoặc lỗi" src="../system-design/diagrams/case-chat-arch.png"></p>
+<p>Theo <a href="system-design-mobile-interview-framework.html">khung trả lời mobile</a>, app tạo <code>clientMessageId</code> (UUID duy nhất), lưu vào Room ở trạng thái <code>PENDING</code> rồi đẩy vào <a href="system-design-offline-outbox-queue.html">hàng đợi outbox</a>. Khi mở app, tầng mạng giữ <a href="system-design-realtime-polling-websocket-push.html">WebSocket</a> (RFC 6455) để gửi nhận tức thì; khi ở nền, máy chủ báo qua push (FCM). Máy chủ gắn số thứ tự tăng dần từng phòng để giải quyết <a href="system-design-event-ordering-and-clocks.html">thứ tự sự kiện</a>. Khi nhận <code>ACK</code> kèm <code>serverId</code>, app cập nhật tin sang <code>SENT</code>.</p>
+<h2>Đánh đổi</h2>
+<p>Dùng WebSocket khi mở app cho độ trễ dưới một giây, nhưng tốn pin và cần gửi nhịp tim (heartbeat) phát hiện đứt ngầm. Chuyển sang push khi ở nền giúp tiết kiệm pin, nhưng push dễ trễ hoặc rơi nên app phải kéo đồng bộ bù.</p>
+<h2>Nguyên lý gốc</h2>
+<p>Giao hàng ít nhất một lần cộng chống trùng bằng mã định danh tạo cảm giác đúng một lần cho người dùng.</p>
+<h2>Key insight</h2>
+<blockquote>
+<p>Độ tin cậy của app chat không ở việc giữ WebSocket luôn sống, mà ở khả năng đồng bộ bù sạch sau mỗi lần đứt.</p>
+</blockquote>
+<h2>Ví von</h2>
+<p>Gửi tin có <code>clientMessageId</code> giống gửi thư có mã vận đơn. Bưu tá đưa nhầm hai bản thì người nhận nhìn mã trùng sẽ bỏ bản thừa.</p>
+<h2>Khuôn mẫu chuẩn</h2>
+<pre><code class="language-kotlin">@Entity(tableName = &quot;messages&quot;)
+data class MessageEntity(
+    @PrimaryKey val clientMessageId: String,
+    val serverId: String?,
+    val conversationId: String,
+    val sequenceNumber: Long?,
+    val body: String,
+    val status: String
+)
+</code></pre>
+<h2>Bẫy &amp; ranh giới</h2>
+<p>Giữ WebSocket chạy nền liên tục làm hao pin nhanh và bị hệ điều hành ép dừng. Không dùng giờ điện thoại để xếp thứ tự tin, và không dùng <code>serverId</code> làm khoá chính duy nhất trong Room. Triệu chứng lỗi là tin bị nhân đôi khi có mạng lại, hoặc mạch chat nhảy lộn xộn.</p>
+<h2>Câu hỏi thực chiến</h2>
+<p><strong>Hỏi:</strong> Mất mạng đúng lúc vừa bấm gửi, máy chủ đã nhận nhưng app chưa nhận được ACK thì sao?
+App gửi lại tin kèm đúng <code>clientMessageId</code> cũ khi có mạng. Máy chủ thấy mã đã tồn tại nên không lưu thêm, chỉ trả lại ACK cũ.</p>
+<p><strong>Hỏi:</strong> Hai máy của cùng một người dùng cùng đăng nhập thì đồng bộ thế nào?
+Mọi tin gửi đi và trạng thái đã xem đều qua máy chủ rồi phát lại về các máy còn lại. Mỗi máy lưu <code>lastSequenceNumber</code> từng phòng để kéo tin thiếu khi mở lại.</p>
+<p><strong>Hỏi:</strong> Đang mở app nhưng mạng bị đứt ngầm, làm sao biết WebSocket đã chết?
+Gửi ping/pong định kỳ theo RFC 6455; quá hạn không có phản hồi thì đóng và mở lại kèm backoff. Nối lại xong, app gọi API đồng bộ bù từ mốc tin cuối.</p>
+<p><strong>Hỏi:</strong> Người dùng gửi ảnh nặng trong khung chat thì có đẩy thẳng qua WebSocket không?
+Không, vì ảnh nặng làm nghẽn kênh WebSocket dành cho gói chữ nhỏ. Tải ảnh qua HTTP riêng, nhận URL rồi gửi tin kèm <a href="system-design-image-loading-cache.html">tải và cache ảnh</a>.</p>
+<h2>Ý bắt buộc khi giải thích lại</h2>
+<ul>
+<li>Giải thích được vai trò của <code>clientMessageId</code> trong việc vừa hiện tin tức thì vừa chống trùng khi thử lại.</li>
+<li>Nêu được cách kết hợp WebSocket (khi mở app), Push (khi ở nền) và kéo đồng bộ bù theo mốc thứ tự.</li>
+<li>Chỉ ra được vì sao phải dùng số thứ tự từ máy chủ thay vì giờ máy khách.</li>
+<li>Viết lại được khuôn mẫu chuẩn từ trí nhớ.</li>
+</ul>
+<h2>Nguồn</h2>
+<ul>
+<li><a href="https://datatracker.ietf.org/doc/html/rfc6455" target="_blank" rel="noopener">RFC 6455 — The WebSocket Protocol</a></li>
+<li><a href="https://developer.android.com/topic/architecture/data-layer/offline-first" target="_blank" rel="noopener">Build an offline-first app — Android Developers</a></li>
+<li><a href="https://firebase.google.com/docs/cloud-messaging" target="_blank" rel="noopener">Firebase Cloud Messaging — Firebase Docs</a></li>
+</ul>
+<h2>Bài liên quan</h2>
+<ul>
+<li><a href="system-design-realtime-polling-websocket-push.html">Polling, WebSocket và push</a></li>
+<li><a href="system-design-offline-outbox-queue.html">Hàng đợi gửi khi offline</a></li>
+<li><a href="system-design-event-ordering-and-clocks.html">Thứ tự sự kiện và đồng hồ lệch</a></li>
+<li><a href="system-design-case-news-feed.html">Thiết kế app bảng tin</a></li>
+</ul>
+<a class="btn" href="https://play.google.com/store/apps/details?id=com.conceptdive&referrer=utm_source%3Dweb%26utm_medium%3Darticle%26utm_campaign%3Dsystem-design-case-chat" target="_blank" rel="noopener">Nghe bài này trong app ConceptDive</a>
+</main>
+<footer>ConceptDive: thư viện khái niệm lập trình, miễn phí, không quảng cáo.</footer>
+</body>
+</html>

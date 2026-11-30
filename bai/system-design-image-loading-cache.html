@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tải và cache ảnh | ConceptDive</title>
+<meta name="description" content="Một tấm ảnh chụp có thể tốn hàng chục megabyte RAM khi bung ra màn hình. Để danh sách ảnh không giật hay văng app, ta giải mã vừa cỡ ô hiển thị. Kết hợp lưu đệm hai tầng (RAM, đĩa) và huỷ tải khi cuộn">
+<link rel="canonical" href="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-image-loading-cache.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Tải và cache ảnh | ConceptDive">
+<meta property="og:description" content="Một tấm ảnh chụp có thể tốn hàng chục megabyte RAM khi bung ra màn hình. Để danh sách ảnh không giật hay văng app, ta giải mã vừa cỡ ô hiển thị. Kết hợp lưu đệm hai tầng (RAM, đĩa) và huỷ tải khi cuộn">
+<meta property="og:url" content="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-image-loading-cache.html">
+<meta property="og:image" content="https://dreammaker-studio.github.io/ConceptDive-content/system-design/diagrams/image-loading-pipeline.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><a href="../index.html">ConceptDive</a></header>
+<main>
+<p class="meta"><a href="../index.html">Thư viện</a> · system design</p>
+<h1>Tải và cache ảnh</h1>
+<h2>Bản 30 giây</h2>
+<p>Một tấm ảnh chụp có thể tốn hàng chục megabyte RAM khi bung ra màn hình. Để danh sách ảnh không giật hay văng app, ta giải mã vừa cỡ ô hiển thị. Kết hợp lưu đệm hai tầng (RAM, đĩa) và huỷ tải khi cuộn qua.</p>
+<h2>Cần biết trước</h2>
+<ul>
+<li><a href="system-design-http-caching.html">Cache HTTP và ETag</a></li>
+</ul>
+<h2>Vấn đề buộc nó ra đời</h2>
+<p>Một tấm ảnh 4000x3000 pixel ở định dạng ARGB_8888 (4 byte mỗi điểm ảnh) chiếm khoảng 48 MB RAM. Trong khi đó, mỗi app Android chỉ có hạn mức bộ nhớ chặt chẽ.</p>
+<p>Tài liệu Android Developers chỉ ra giải mã ảnh gốc vào ô nhỏ dễ gây tràn bộ nhớ OutOfMemoryError. Đọc lại từ mạng hoặc giải mã trên luồng chính còn làm rớt khung hình.</p>
+<p>Hệ thống tải ảnh ra đời để tách tải mạng, thu nhỏ ảnh và giữ bản sao trong bộ nhớ. Các thư viện như Glide và Coil chuẩn hoá toàn bộ đường ống này.</p>
+<h2>Nó thực sự là cái gì</h2>
+<p>Tải ảnh KHÔNG phải gọi HTTP rồi gắn kết quả lên giao diện. Nó là đường ống quản lý bộ nhớ chặt chẽ. Ảnh đi qua cache RAM, cache đĩa, mạng rồi thu nhỏ trước khi tạo Bitmap (bản đồ điểm ảnh).</p>
+<h2>Cơ chế</h2>
+<p><img alt="Luồng tải ảnh hai tầng cache từ RAM tới đĩa và mạng kèm giải mã theo kích thước khung nhìn), (Bẫy &amp; ranh giới|image-downsampling-memory.png|So sánh lượng RAM giữa giải mã ảnh gốc 4000x3000 và ảnh đã thu nhỏ bằng inSampleSize" src="../system-design/diagrams/image-loading-pipeline.png"></p>
+<p>Khi ô ảnh hiện lên, bộ tải tìm theo URL và kích thước trong LruCache (đệm RAM đẩy mục ít dùng nhất). Nếu thiếu, nó đọc cache đĩa và dùng <a href="system-design-http-caching.html">cache HTTP</a> khi gọi mạng. Bộ giải mã đọc kích thước thật rồi đặt <code>inSampleSize</code> (hệ số thu nhỏ luỹ thừa 2) khớp khung nhìn. Khi ô ảnh cuộn khuất, yêu cầu cũ bị huỷ ngay để nhường luồng.</p>
+<h2>Đánh đổi</h2>
+<p>Cache RAM lớn giúp cuộn ngược tức thì, nhưng tốn bộ nhớ và dễ làm hệ điều hành giết app nền. Tài liệu Android gợi ý dành khoảng 1/8 bộ nhớ khả dụng cho LruCache. Cache đĩa giảm cước mạng và hỗ trợ offline, nhưng tốn dung lượng máy và cần giới hạn trần.</p>
+<h2>Nguyên lý gốc</h2>
+<p>Phân tầng lưu trữ theo tốc độ: dữ liệu nóng nằm gần CPU nhất, dữ liệu lạnh đẩy xuống đĩa hoặc mạng.</p>
+<h2>Key insight</h2>
+<blockquote>
+<p>Tệp JPEG nhẹ trên mạng không đồng nghĩa với nhẹ RAM; độ phân giải điểm ảnh mới quyết định bộ nhớ.</p>
+</blockquote>
+<h2>Ví von</h2>
+<p>Đặt ảnh 4K vào ô avatar giống in áp phích khổ lớn rồi gấp nhỏ nhét vào ví. Thu nhỏ trước khi giải mã giống rửa đúng cỡ ảnh thẻ ngay từ đầu.</p>
+<h2>Khuôn mẫu chuẩn</h2>
+<pre><code class="language-kotlin">val imageLoader = ImageLoader.Builder(context)
+    .memoryCache {
+        MemoryCache.Builder(context).maxSizePercent(0.25).build()
+    }
+    .diskCache {
+        DiskCache.Builder()
+            .directory(context.cacheDir.resolve(&quot;image_cache&quot;))
+            .maxSizeBytes(256L * 1024 * 1024)
+            .build()
+    }
+    .build()
+</code></pre>
+<h2>Bẫy &amp; ranh giới</h2>
+<p>Bỏ qua thu nhỏ ảnh làm RAM tăng theo bình phương độ phân giải, gây dọn rác liên tục và OutOfMemoryError. Không giải mã ảnh trên luồng chính hoặc giữ tham chiếu mạnh tới Bitmap ngoài vòng đời màn hình. Triệu chứng lỗi là <a href="system-design-case-news-feed.html">bảng tin</a> giật khi cuộn, ảnh chớp nhầm ô cũ vì quên huỷ yêu cầu.</p>
+<h2>Câu hỏi thực chiến</h2>
+<p><strong>Hỏi:</strong> Tệp ảnh chỉ nặng 200 KB trên mạng, sao mở lên vẫn gây tràn RAM?
+Có thể xảy ra vì 200 KB là kích thước đã nén JPEG. Khi bung thành Bitmap ARGB_8888, bộ nhớ bằng rộng nhân cao nhân 4 byte, dễ lên hàng chục megabyte.</p>
+<p><strong>Hỏi:</strong> Tại sao cần cả cache RAM lẫn cache đĩa, dùng mỗi cache đĩa được không?
+Không nên vì đọc đĩa và giải mã lại mỗi lần cuộn vẫn tốn CPU và rớt khung hình. Cache RAM giữ sẵn Bitmap để vẽ ngay trong khung hình 16 ms.</p>
+<p><strong>Hỏi:</strong> Người dùng cuộn nhanh qua 50 ảnh, chuyện gì xảy ra nếu không huỷ yêu cầu cũ?
+Các yêu cầu cũ tranh băng thông và luồng giải mã với ảnh đang hiển thị. Ảnh trước mắt phải chờ hàng loạt ảnh đã khuất tải xong mới hiện ra.</p>
+<p><strong>Hỏi:</strong> Vì sao ảnh trong danh sách hay bị nháy sang ảnh của mục khác khi cuộn?
+Do cơ chế tái sử dụng ô hiển thị trong danh sách. Nếu không huỷ yêu cầu tải cũ khi tái sử dụng, kết quả cũ về sau sẽ ghi đè ô mới.</p>
+<h2>Ý bắt buộc khi giải thích lại</h2>
+<ul>
+<li>Giải thích được vì sao dung lượng RAM của Bitmap phụ thuộc độ phân giải chứ không phải dung lượng tệp nén.</li>
+<li>Mô tả được luồng kiểm tra 3 tầng: cache RAM (LruCache), cache đĩa, rồi mạng.</li>
+<li>Nêu được vai trò của thu nhỏ ảnh (<code>inSampleSize</code>) và huỷ yêu cầu khi cuộn khỏi màn hình.</li>
+<li>Viết lại được khuôn mẫu chuẩn từ trí nhớ.</li>
+</ul>
+<h2>Nguồn</h2>
+<ul>
+<li><a href="https://developer.android.com/topic/performance/graphics/load-bitmap" target="_blank" rel="noopener">Loading Large Bitmaps Efficiently — Android Developers</a></li>
+<li><a href="https://developer.android.com/topic/performance/graphics/cache-bitmap" target="_blank" rel="noopener">Caching Bitmaps — Android Developers</a></li>
+<li><a href="https://coil-kt.github.io/coil/" target="_blank" rel="noopener">Coil Overview &amp; Caching — Coil</a></li>
+</ul>
+<h2>Bài liên quan</h2>
+<ul>
+<li><a href="system-design-http-caching.html">Cache HTTP và ETag</a></li>
+<li><a href="system-design-pagination.html">Phân trang và tải dần</a></li>
+<li><a href="system-design-case-news-feed.html">Thiết kế app bảng tin</a></li>
+</ul>
+<a class="btn" href="https://play.google.com/store/apps/details?id=com.conceptdive&referrer=utm_source%3Dweb%26utm_medium%3Darticle%26utm_campaign%3Dsystem-design-image-loading-cache" target="_blank" rel="noopener">Nghe bài này trong app ConceptDive</a>
+</main>
+<footer>ConceptDive: thư viện khái niệm lập trình, miễn phí, không quảng cáo.</footer>
+</body>
+</html>

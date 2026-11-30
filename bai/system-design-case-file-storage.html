@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thiết kế app lưu trữ file kiểu Drive | ConceptDive</title>
+<meta name="description" content="Đề bài yêu cầu thiết kế app lưu trữ đám mây kiểu Google Drive trên di động. Ba thách thức lớn là tải file hàng trăm megabyte qua mạng yếu, đồng bộ nhiều máy, và xử lý xung đột sửa file. Lời giải ghép ">
+<link rel="canonical" href="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-case-file-storage.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Thiết kế app lưu trữ file kiểu Drive | ConceptDive">
+<meta property="og:description" content="Đề bài yêu cầu thiết kế app lưu trữ đám mây kiểu Google Drive trên di động. Ba thách thức lớn là tải file hàng trăm megabyte qua mạng yếu, đồng bộ nhiều máy, và xử lý xung đột sửa file. Lời giải ghép ">
+<meta property="og:url" content="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-case-file-storage.html">
+<meta property="og:image" content="https://dreammaker-studio.github.io/ConceptDive-content/system-design/diagrams/case-file-storage-arch.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><a href="../index.html">ConceptDive</a></header>
+<main>
+<p class="meta"><a href="../index.html">Thư viện</a> · system design</p>
+<h1>Thiết kế app lưu trữ file kiểu Drive</h1>
+<h2>Bản 30 giây</h2>
+<p>Đề bài yêu cầu thiết kế app lưu trữ đám mây kiểu Google Drive trên di động. Ba thách thức lớn là tải file hàng trăm megabyte qua mạng yếu, đồng bộ nhiều máy, và xử lý xung đột sửa file. Lời giải ghép hàng đợi cục bộ, tải tiếp theo phần và đồng bộ theo con trỏ.</p>
+<h2>Cần biết trước</h2>
+<ul>
+<li><a href="system-design-resumable-upload.html">Tải file lớn theo từng phần</a></li>
+<li><a href="system-design-sync-conflict-resolution.html">Giải xung đột khi đồng bộ</a></li>
+<li><a href="system-design-offline-outbox-queue.html">Hàng đợi gửi khi offline</a></li>
+<li><a href="system-design-mobile-interview-framework.html">Khung trả lời system design cho mobile</a></li>
+</ul>
+<h2>Vấn đề buộc nó ra đời</h2>
+<p>Quản lý file đám mây ngoài đời thật phức tạp hơn nhiều so với hai API tải lên và tải xuống. Nếu điện thoại đổi tên thư mục lúc mất mạng, còn máy tính xoá file bên trong, hệ thống đồng bộ đơn giản dễ kẹt.</p>
+<p>Năm 2020, Sujay Jayakar công bố hành trình 4 năm Dropbox viết lại lõi đồng bộ Nucleus bằng Rust. Bản cũ hỏng vì chỉ so sánh trực tiếp đĩa cục bộ với máy chủ mà thiếu mốc đối chiếu chung. Tương tự, Google Drive API bắt tải file lớn theo khối bội số 256 KiB và dùng <code>changes.list</code> kèm <code>startPageToken</code> để đồng bộ dần.</p>
+<h2>Nó thực sự là cái gì</h2>
+<p>App lưu trữ file KHÔNG phải trình duyệt thư mục gắn nút tải lên. Thực chất, nó tách hai luồng độc lập: đồng bộ siêu dữ liệu (tên, thư mục, phiên bản) và vận chuyển khối byte nhị phân.</p>
+<h2>Cơ chế</h2>
+<p><img alt="Kiến trúc app lưu trữ file gồm UI, Repository, Room, WorkManager và lớp tải theo từng phần), (Cơ chế|case-file-storage-upload-seq.png|Trình tự tải file lớn bị rớt mạng giữa chừng rồi hỏi offset và gửi tiếp), (Đánh đổi|case-file-storage-three-trees.png|Mô hình ba cây Local, Synced và Remote giúp phát hiện chính xác hướng sửa và xung đột" src="../system-design/diagrams/case-file-storage-arch.png"></p>
+<p>Theo <a href="system-design-mobile-interview-framework.html">khung trả lời phỏng vấn</a>, ta chốt phạm vi: duyệt thư mục, tải file lớn, xem offline và đồng bộ đa máy. UI đọc từ Room làm nguồn chân lý; mọi lệnh sửa hay tải lên đều vào <a href="system-design-offline-outbox-queue.html">hàng đợi gửi khi offline</a> chạy bằng WorkManager. Với file lớn, lớp mạng dùng <a href="system-design-resumable-upload.html">tải file theo từng phần</a>: lấy <code>sessionUri</code>, gửi từng khối kèm <code>Content-Range</code>, rồi hỏi lại byte khi đứt mạng. Khi kéo thay đổi, app gửi <code>startPageToken</code> lên <code>GET /changes</code> rồi áp dụng <a href="system-design-sync-conflict-resolution.html">giải xung đột khi đồng bộ</a> theo <code>revision</code>.</p>
+<h2>Đánh đổi</h2>
+<p>Chia khối tính mã băm (chunk hashing) tiết kiệm băng thông khi sửa ít trong file lớn, nhưng tốn CPU và pin. Trên di động, nên chỉ chia khối cố định khi tải lên và tải nguyên file khi đọc. Khi hai máy cùng sửa một file, giữ thêm bản sao xung đột giúp không mất dữ liệu. Đổi lại, người dùng phải tự kiểm tra và xoá bản thừa.</p>
+<h2>Key insight</h2>
+<blockquote>
+<p>Luồng đồng bộ cây thư mục phải tách khỏi luồng tải byte file, nếu không một file nặng sẽ chặn đứng toàn bộ app.</p>
+</blockquote>
+<h2>Khuôn mẫu chuẩn</h2>
+<pre><code class="language-kotlin">@Entity(tableName = &quot;upload_tasks&quot;)
+data class UploadTaskEntity(
+    @PrimaryKey val taskId: String,
+    val localUri: String,
+    val sessionUri: String?,
+    val uploadedBytes: Long,
+    val totalBytes: Long,
+    val state: String // PENDING, UPLOADING, PAUSED, DONE
+)
+</code></pre>
+<h2>Bẫy &amp; ranh giới</h2>
+<p>Ứng viên hay gửi cả file qua một lệnh <code>POST</code>, gây tràn bộ nhớ (OutOfMemoryError) và phải gửi lại từ đầu khi rớt mạng. Bẫy thứ hai là dùng giờ điện thoại để chọn bản mới hơn, dễ ghi đè mất dữ liệu do đồng hồ lệch. Nếu app cần phát video lưu trong Drive, hãy ghép thêm kiến trúc ở bài <a href="system-design-case-video-streaming.html">thiết kế app xem video</a>.</p>
+<h2>Câu hỏi thực chiến</h2>
+<p><strong>Hỏi:</strong> Đang tải file 500 MB tới 70% thì tắt app hoặc mất mạng, xử lý sao?
+Lưu <code>sessionUri</code> và <code>uploadedBytes</code> trong Room kết hợp WorkManager. Khi có mạng lại, app hỏi máy chủ vị trí byte đã nhận rồi gửi tiếp từ 70%.</p>
+<p><strong>Hỏi:</strong> Hai thiết bị cùng sửa một file lúc mất mạng rồi mở mạng lại thì sao?
+Không tự ghi đè im lặng vì sẽ mất dữ liệu một bên. Máy chủ báo lệch <code>revision</code>, app lưu bản cục bộ thành file mới có hậu tố xung đột để người dùng tự gộp.</p>
+<p><strong>Hỏi:</strong> Làm sao biết trên máy chủ có file mới mà không tải lại 10.000 file?
+Dùng đồng bộ gia tăng với <code>startPageToken</code>. App gửi mốc cuối lên <code>GET /changes</code>, máy chủ chỉ trả về các mục vừa thêm, sửa hoặc xoá.</p>
+<p><strong>Hỏi:</strong> Bộ nhớ điện thoại sắp đầy khi xem nhiều file offline thì sao?
+Tách file người dùng ghim offline với vùng đệm tạm (cache). Đặt trần dung lượng cố định và áp dụng LRU (xoá file lâu không mở trước) cho vùng đệm tạm.</p>
+<h2>Ý bắt buộc khi giải thích lại</h2>
+<ul>
+<li>Tách bạch được luồng siêu dữ liệu (metadata sync theo <code>pageToken</code>) và luồng dữ liệu nhị phân (resumable chunked upload).</li>
+<li>Giải thích được vai trò của Room, hàng đợi offline và WorkManager để sống sót qua việc tắt app hoặc mất mạng.</li>
+<li>Trình bày được cách phát hiện và giữ bản sao xung đột thay vì dựa vào đồng hồ máy để ghi đè.</li>
+<li>Viết lại được khuôn mẫu chuẩn từ trí nhớ.</li>
+</ul>
+<h2>Nguồn</h2>
+<ul>
+<li><a href="https://dropbox.tech/infrastructure/rewriting-the-heart-of-our-sync-engine" target="_blank" rel="noopener">Rewriting the heart of our sync engine — Dropbox Tech Blog</a></li>
+<li><a href="https://developers.google.com/workspace/drive/api/guides/manage-uploads" target="_blank" rel="noopener">Upload file data — Google Drive API</a></li>
+<li><a href="https://developers.google.com/workspace/drive/api/guides/manage-changes" target="_blank" rel="noopener">Retrieve changes — Google Drive API</a></li>
+</ul>
+<h2>Bài liên quan</h2>
+<ul>
+<li><a href="system-design-resumable-upload.html">Tải file lớn theo từng phần</a></li>
+<li><a href="system-design-sync-conflict-resolution.html">Giải xung đột khi đồng bộ</a></li>
+<li><a href="system-design-offline-outbox-queue.html">Hàng đợi gửi khi offline</a></li>
+<li><a href="system-design-case-video-streaming.html">Thiết kế app xem video</a></li>
+</ul>
+<a class="btn" href="https://play.google.com/store/apps/details?id=com.conceptdive&referrer=utm_source%3Dweb%26utm_medium%3Darticle%26utm_campaign%3Dsystem-design-case-file-storage" target="_blank" rel="noopener">Nghe bài này trong app ConceptDive</a>
+</main>
+<footer>ConceptDive: thư viện khái niệm lập trình, miễn phí, không quảng cáo.</footer>
+</body>
+</html>

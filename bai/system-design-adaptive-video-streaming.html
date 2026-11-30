@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phát video thích ứng (HLS, DASH) | ConceptDive</title>
+<meta name="description" content="Tải nguyên một file video dài hàng trăm megabyte khiến người xem chờ lâu và đứng hình khi mạng yếu. Phát video thích ứng cắt video thành các đoạn ngắn 2 đến 6 giây với nhiều độ nét. Trình phát tự đo t">
+<link rel="canonical" href="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-adaptive-video-streaming.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Phát video thích ứng (HLS, DASH) | ConceptDive">
+<meta property="og:description" content="Tải nguyên một file video dài hàng trăm megabyte khiến người xem chờ lâu và đứng hình khi mạng yếu. Phát video thích ứng cắt video thành các đoạn ngắn 2 đến 6 giây với nhiều độ nét. Trình phát tự đo t">
+<meta property="og:url" content="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-adaptive-video-streaming.html">
+<meta property="og:image" content="https://dreammaker-studio.github.io/ConceptDive-content/system-design/diagrams/adaptive-streaming-segments.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><a href="../index.html">ConceptDive</a></header>
+<main>
+<p class="meta"><a href="../index.html">Thư viện</a> · system design</p>
+<h1>Phát video thích ứng (HLS, DASH)</h1>
+<h2>Bản 30 giây</h2>
+<p>Tải nguyên một file video dài hàng trăm megabyte khiến người xem chờ lâu và đứng hình khi mạng yếu. Phát video thích ứng cắt video thành các đoạn ngắn 2 đến 6 giây với nhiều độ nét. Trình phát tự đo tốc độ mạng và đổi độ nét ở đoạn kế tiếp để video chạy mượt.</p>
+<h2>Cần biết trước</h2>
+<ul>
+<li><a href="system-design-http-caching.html">Cache HTTP và ETag</a></li>
+</ul>
+<h2>Vấn đề buộc nó ra đời</h2>
+<p>Trước năm 2009, xem video trực tuyến dựa vào tải một file đơn hoặc dùng giao thức riêng như RTMP. Tải file đơn ép một mức nét cố định, khiến mạng di động bị xoay vòng liên tục. Giao thức riêng lại khó qua tường lửa và không dùng được hạ tầng web sẵn có.</p>
+<p>Apple phát triển HLS và chuẩn hoá bản 7 qua RFC 8216 năm 2017. ISO/IEC ban hành chuẩn mở MPEG-DASH (ISO/IEC 23009-1) năm 2012 để tránh lệ thuộc một hãng. Cả hai đều chạy trên HTTP tiêu chuẩn, tận dụng trọn vẹn mạng phân phối nội dung toàn cầu.</p>
+<h2>Nó thực sự là cái gì</h2>
+<p>Phát video thích ứng KHÔNG phải đường ống truyền phát do máy chủ tự chỉnh tốc độ. Thực chất, nó là tập hợp các file tĩnh ngắn (segment) kèm file mục lục (manifest) tải qua HTTP. Toàn bộ quyết định nâng hay hạ chất lượng nằm ở trình phát trên điện thoại.</p>
+<h2>Cơ chế</h2>
+<p><img alt="Cách trình phát đọc manifest rồi tải từng đoạn video nhiều mức chất lượng qua HTTP), (Đánh đổi|abr-ladder-tradeoff.png|So sánh chọn mức chất lượng thấp để mở nhanh với mức cao dễ cạn bộ đệm khi mạng yếu" src="../system-design/diagrams/adaptive-streaming-segments.png"></p>
+<p>Khi bấm xem, trình phát (như ExoPlayer trong Media3) tải file manifest (<code>.m3u8</code> hoặc <code>.mpd</code>) chứa danh sách mức bitrate (tốc độ dữ liệu). Sau đó, nó tải từng segment ngắn đã căn chỉnh keyframe (khung hình độc lập) để đổi nét không giật. Thuật toán ABR (tự chọn chất lượng) dựa vào băng thông vừa đo và mức buffer (bộ đệm sẵn) để chọn đoạn tiếp theo. Vì mỗi segment là file tĩnh bất biến, máy chủ biên dễ dàng lưu đệm bằng <a href="system-design-http-caching.html">HTTP caching</a>.</p>
+<h2>Đánh đổi</h2>
+<p>Chia nhỏ video giúp mở nhanh và giảm đứng hình, nhưng tăng số yêu cầu HTTP. Máy chủ cũng tốn thêm dung lượng lưu trữ vì phải mã hoá nhiều mức chất lượng. Đoạn ngắn (2 giây) đổi nét nhạy hơn nhưng nén kém hơn. Đoạn dài (6 đến 10 giây) nén tốt hơn nhưng phản ứng chậm khi mạng tụt đột ngột.</p>
+<h2>Nguyên lý gốc</h2>
+<p>Đẩy quyền thích nghi về phía khách: máy chủ phục vụ file tĩnh, máy khách tự chọn theo điều kiện mạng thực tế.</p>
+<h2>Key insight</h2>
+<blockquote>
+<p>Máy chủ không đẩy dòng video liên tục; chính điện thoại tự kéo từng file ngắn qua HTTP và quyết định đổi độ nét.</p>
+</blockquote>
+<h2>Ví von</h2>
+<p>Xem video thích ứng giống ăn lẩu băng chuyền: bạn tự lấy từng đĩa nhỏ theo sức ăn, không ai đổ cả nồi lên bàn.</p>
+<h2>Khuôn mẫu chuẩn</h2>
+<pre><code class="language-kotlin">val trackSelector = DefaultTrackSelector(context).apply {
+    setParameters(buildUponParameters().setMaxVideoSizeSd())
+}
+val player = ExoPlayer.Builder(context)
+    .setTrackSelector(trackSelector)
+    .build()
+val mediaItem = MediaItem.fromUri(&quot;https://cdn.example.com/master.m3u8&quot;)
+player.setMediaItem(mediaItem)
+player.prepare()
+</code></pre>
+<h2>Bẫy &amp; ranh giới</h2>
+<p>Trả giá của ABR là tốn thêm RAM cho buffer và CPU giải mã khi đổi mức nét. Không dùng HLS hay DASH cho gọi video hai chiều vì độ trễ đóng gói segment khá lớn. Cấu hình sai gây dao động nét liên tục giữa 360p và 1080p, hoặc tràn RAM trên máy yếu. Xem cách ghép khối này trong <a href="system-design-case-video-streaming.html">thiết kế app xem video</a>.</p>
+<h2>Câu hỏi thực chiến</h2>
+<p><strong>Hỏi:</strong> Tại sao lúc mới bấm xem, video thường mờ vài giây rồi mới nét lên?
+Có chủ đích để giảm thời gian chờ khung hình đầu tiên. Trình phát chọn mức thấp cho 1 đến 2 đoạn đầu để nạp đầy buffer nhanh, rồi mới nâng dần lên 1080p.</p>
+<p><strong>Hỏi:</strong> Đổi từ 480p lên 1080p giữa chừng có làm video bị khựng hình không?
+Không, nếu bộ mã hoá đặt keyframe đúng ở đầu mỗi segment. Bộ giải mã sẽ chuyển mượt sang luồng mới ngay tại ranh giới đoạn mà không cần đoạn cũ.</p>
+<p><strong>Hỏi:</strong> Giữa HLS và DASH, app Android nên chọn cái nào?
+Tuỳ vào nền tảng bạn hỗ trợ. ExoPlayer chạy tốt cả hai, nhưng nếu cần dùng chung một bộ file cho cả iOS lẫn Android, hãy chọn HLS định dạng fMP4.</p>
+<p><strong>Hỏi:</strong> Mạng tụt xuống 3G yếu khi buffer vẫn còn 20 giây video thì sao?
+Trình phát vẫn chạy tiếp 20 giây đang có trong buffer mà không dừng. Thuật toán ABR lập tức tải segment tiếp theo ở mức 240p hoặc 360p để tránh cạn đệm.</p>
+<h2>Ý bắt buộc khi giải thích lại</h2>
+<ul>
+<li>Giải thích được vai trò của file manifest và các đoạn segment ngắn qua HTTP.</li>
+<li>Phân biệt được quyết định đổi bitrate nằm ở phía trình phát (ABR) dựa trên băng thông và mức buffer.</li>
+<li>Nêu được đánh đổi giữa độ dài segment ngắn và dài, cùng lý do không dùng cho gọi video độ trễ siêu thấp.</li>
+<li>Viết lại được khuôn mẫu chuẩn từ trí nhớ.</li>
+</ul>
+<h2>Nguồn</h2>
+<ul>
+<li><a href="https://www.rfc-editor.org/info/rfc8216" target="_blank" rel="noopener">RFC 8216 — HTTP Live Streaming</a></li>
+<li><a href="https://developer.android.com/media/media3/exoplayer/hls" target="_blank" rel="noopener">HLS in Media3 ExoPlayer — Android Developers</a></li>
+<li><a href="https://developer.android.com/media/media3/exoplayer/dash" target="_blank" rel="noopener">DASH in Media3 ExoPlayer — Android Developers</a></li>
+</ul>
+<h2>Bài liên quan</h2>
+<ul>
+<li><a href="system-design-http-caching.html">Cache HTTP và ETag</a></li>
+<li><a href="system-design-case-video-streaming.html">Thiết kế app xem video</a></li>
+<li><a href="system-design-timeout-and-cancellation.html">Timeout và huỷ yêu cầu</a></li>
+</ul>
+<a class="btn" href="https://play.google.com/store/apps/details?id=com.conceptdive&referrer=utm_source%3Dweb%26utm_medium%3Darticle%26utm_campaign%3Dsystem-design-adaptive-video-streaming" target="_blank" rel="noopener">Nghe bài này trong app ConceptDive</a>
+</main>
+<footer>ConceptDive: thư viện khái niệm lập trình, miễn phí, không quảng cáo.</footer>
+</body>
+</html>

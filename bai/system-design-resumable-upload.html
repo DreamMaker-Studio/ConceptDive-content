@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tải file lớn theo từng phần | ConceptDive</title>
+<meta name="description" content="Gửi nguyên video vài trăm megabyte qua một yêu cầu duy nhất sẽ mất trắng nếu rớt mạng. Giải pháp là cắt file thành nhiều mảnh và đánh dấu vị trí byte trên máy chủ. Khi có mạng lại, app hỏi máy chủ đã ">
+<link rel="canonical" href="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-resumable-upload.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Tải file lớn theo từng phần | ConceptDive">
+<meta property="og:description" content="Gửi nguyên video vài trăm megabyte qua một yêu cầu duy nhất sẽ mất trắng nếu rớt mạng. Giải pháp là cắt file thành nhiều mảnh và đánh dấu vị trí byte trên máy chủ. Khi có mạng lại, app hỏi máy chủ đã ">
+<meta property="og:url" content="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-resumable-upload.html">
+<meta property="og:image" content="https://dreammaker-studio.github.io/ConceptDive-content/system-design/diagrams/resumable-upload-flow.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><a href="../index.html">ConceptDive</a></header>
+<main>
+<p class="meta"><a href="../index.html">Thư viện</a> · system design</p>
+<h1>Tải file lớn theo từng phần</h1>
+<h2>Bản 30 giây</h2>
+<p>Gửi nguyên video vài trăm megabyte qua một yêu cầu duy nhất sẽ mất trắng nếu rớt mạng. Giải pháp là cắt file thành nhiều mảnh và đánh dấu vị trí byte trên máy chủ. Khi có mạng lại, app hỏi máy chủ đã lưu tới đâu rồi gửi tiếp.</p>
+<h2>Cần biết trước</h2>
+<ul>
+<li><a href="system-design-retry-backoff-jitter.html">Thử lại, backoff và jitter</a></li>
+<li><a href="system-design-idempotency-key.html">Idempotency key</a></li>
+</ul>
+<h2>Vấn đề buộc nó ra đời</h2>
+<p>Trước đây, tải file trên mobile chủ yếu dùng một yêu cầu HTTP POST duy nhất. Nếu kết nối đứt khi file đã lên được 95%, người dùng phải gửi lại từ đầu.</p>
+<p>Năm 2013, Transloadit khởi xướng giao thức mở tus và chốt bản 1.0.0 vào năm 2016. Google Cloud Storage cũng dùng mã 308 Resume Incomplete để ghi nhận từng dải byte đã lưu.</p>
+<p>Cả hai đều xem tiến trình tải lên là tài nguyên có trạng thái bền vững thay vì kết nối tạm.</p>
+<h2>Nó thực sự là cái gì</h2>
+<p>Tải lên nối tiếp KHÔNG phải là cắt file rồi gửi song song mù quáng nhiều yêu cầu độc lập. Thực chất, nó là máy trạng thái giữ phiên (session) trên máy chủ với con trỏ byte <code>Upload-Offset</code>.</p>
+<p>Mỗi mảnh gửi đi đều mang vị trí bắt đầu dự kiến để máy chủ đối chiếu. Nhờ đó, app không bao giờ ghi đè hay bỏ sót byte khi rớt mạng.</p>
+<h2>Cơ chế</h2>
+<p><img alt="Quy trình tạo phiên tải lên, gửi từng mảnh theo offset và hỏi lại vị trí byte khi rớt mạng), (Bẫy &amp; ranh giới|resumable-upload-offset-conflict.png|So sánh gửi mảnh có kiểm tra offset và gửi mù gây lệch dữ liệu hoặc lỗi 409 Conflict" src="../system-design/diagrams/resumable-upload-flow.png"></p>
+<p>Bước một, app gọi POST kèm tổng dung lượng để tạo phiên và nhận đường dẫn phiên. Bước hai, app gửi từng mảnh (1 đến 8 MB) bằng PATCH kèm <code>Upload-Offset</code> hoặc PUT kèm <code>Content-Range</code>. Bước ba, nếu rớt mạng, app dùng <a href="system-design-retry-backoff-jitter.html">thử lại có backoff</a> rồi gọi HEAD hỏi <code>Upload-Offset</code> thật. Bước bốn, app gửi tiếp từ byte đó, kèm <a href="system-design-idempotency-key.html">idempotency key</a> khi tạo phiên cho <a href="system-design-case-file-storage.html">app lưu trữ file</a>.</p>
+<h2>Đánh đổi</h2>
+<p>Chia mảnh giúp chịu lỗi mạng tốt, tiết kiệm băng thông và dễ chạy nền qua <a href="system-design-offline-outbox-queue.html">hàng đợi gửi khi offline</a>. Đổi lại, máy chủ phải giữ trạng thái phiên, dọn rác phiên quá hạn và chịu thêm tiêu đề HTTP.</p>
+<h2>Nguyên lý gốc</h2>
+<p>Lưu điểm kiểm tra (checkpointing): chia việc dài thành bước nhỏ có trạng thái bền vững để giảm thiệt hại khi lỗi.</p>
+<h2>Key insight</h2>
+<blockquote>
+<p>Cốt lõi của tải lên nối tiếp không phải cắt file, mà là hỏi lại máy chủ vị trí byte trước khi gửi tiếp.</p>
+</blockquote>
+<h2>Ví von</h2>
+<p>Gửi cả file một lần giống đọc thuộc bài diễn văn dài: vấp một chữ là phải đọc lại từ đầu. Tải từng phần giống ghi âm theo đoạn để nối tiếp ngay chỗ dừng.</p>
+<h2>Khuôn mẫu chuẩn</h2>
+<pre><code class="language-kotlin">suspend fun uploadChunk(sessionUrl: String, file: RandomAccessFile, offset: Long, size: Int): Long {
+    val buffer = ByteArray(size)
+    file.seek(offset)
+    val bytesRead = file.read(buffer)
+    val response = api.patchChunk(
+        url = sessionUrl,
+        offset = offset,
+        body = buffer.toRequestBody(contentType, 0, bytesRead)
+    )
+    return response.headers()[&quot;Upload-Offset&quot;]?.toLong() ?: (offset + bytesRead)
+}
+</code></pre>
+<h2>Bẫy &amp; ranh giới</h2>
+<p>Mảnh quá nhỏ làm tốn nhiều vòng mạng và hao pin; mảnh quá lớn dễ mất nhiều công khi rớt sóng. Không dùng cho file nhỏ dưới vài trăm kilobyte vì thừa một vòng POST tạo phiên. Triệu chứng làm sai là gửi lại mảnh cũ mà không hỏi offset, gây lỗi 409 Conflict hoặc hỏng file.</p>
+<h2>Câu hỏi thực chiến</h2>
+<p><strong>Hỏi:</strong> Chọn kích thước mỗi mảnh (chunk size) bao nhiêu là hợp lý trên mobile?
+Tuỳ chất lượng mạng, thường từ 256 KB đến 8 MB. Mạng di động yếu nên chọn mảnh 256 KB đến 1 MB để giảm phần gửi lại.</p>
+<p><strong>Hỏi:</strong> Nếu người dùng tắt hẳn app giữa lúc tải lên thì có tải tiếp được không?
+Có, nếu app lưu đường dẫn phiên và đường dẫn file vào cơ sở dữ liệu cục bộ. Khi mở lại hoặc chạy nền, app gọi HEAD để lấy offset mới nhất.</p>
+<p><strong>Hỏi:</strong> Làm sao đảm bảo file ghép xong trên máy chủ không bị hỏng byte?
+Tính mã băm (checksum như SHA-256) của mảnh hoặc cả file rồi gửi qua header <code>Upload-Checksum</code>. Máy chủ kiểm tra khớp mã băm trước khi xác nhận xong.</p>
+<p><strong>Hỏi:</strong> Nếu người dùng bỏ dở việc tải lên và không bao giờ mở app nữa thì sao?
+Máy chủ gắn thời hạn hết hạn (TTL) cho mỗi phiên tải lên. Quá hạn đó, tác vụ nền sẽ xoá các mảnh tạm để giải phóng đĩa.</p>
+<h2>Ý bắt buộc khi giải thích lại</h2>
+<ul>
+<li>Giải thích được 3 bước: tạo phiên (POST), gửi mảnh kèm offset (PATCH/PUT), và hỏi lại vị trí khi đứt mạng (HEAD).</li>
+<li>Nêu được lý do phải đối chiếu <code>Upload-Offset</code> trên máy chủ thay vì tin bộ đếm máy khách.</li>
+<li>Chỉ ra được đánh đổi khi chọn kích thước mảnh quá nhỏ hoặc quá lớn.</li>
+<li>Viết lại được khuôn mẫu chuẩn từ trí nhớ.</li>
+</ul>
+<h2>Nguồn</h2>
+<ul>
+<li><a href="https://tus.io/protocols/resumable-upload" target="_blank" rel="noopener">tus Resumable Upload Protocol 1.0.0</a></li>
+<li><a href="https://cloud.google.com/storage/docs/resumable-uploads" target="_blank" rel="noopener">Resumable uploads — Google Cloud Storage</a></li>
+</ul>
+<h2>Bài liên quan</h2>
+<ul>
+<li><a href="system-design-retry-backoff-jitter.html">Thử lại, backoff và jitter</a></li>
+<li><a href="system-design-idempotency-key.html">Idempotency key</a></li>
+<li><a href="system-design-offline-outbox-queue.html">Hàng đợi gửi khi offline</a></li>
+<li><a href="system-design-case-file-storage.html">Thiết kế app lưu trữ file kiểu Drive</a></li>
+</ul>
+<a class="btn" href="https://play.google.com/store/apps/details?id=com.conceptdive&referrer=utm_source%3Dweb%26utm_medium%3Darticle%26utm_campaign%3Dsystem-design-resumable-upload" target="_blank" rel="noopener">Nghe bài này trong app ConceptDive</a>
+</main>
+<footer>ConceptDive: thư viện khái niệm lập trình, miễn phí, không quảng cáo.</footer>
+</body>
+</html>

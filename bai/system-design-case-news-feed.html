@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thiết kế app bảng tin | ConceptDive</title>
+<meta name="description" content="Đề bài yêu cầu thiết kế bảng tin cuộn vô tận có nhiều ảnh, đọc offline và cập nhật bài mới mượt. Ba thách thức lõi là phân trang không trùng, kiểm soát RAM ảnh và giữ yên vị trí cuộn.">
+<link rel="canonical" href="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-case-news-feed.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Thiết kế app bảng tin | ConceptDive">
+<meta property="og:description" content="Đề bài yêu cầu thiết kế bảng tin cuộn vô tận có nhiều ảnh, đọc offline và cập nhật bài mới mượt. Ba thách thức lõi là phân trang không trùng, kiểm soát RAM ảnh và giữ yên vị trí cuộn.">
+<meta property="og:url" content="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-case-news-feed.html">
+<meta property="og:image" content="https://dreammaker-studio.github.io/ConceptDive-content/system-design/diagrams/case-news-feed-arch.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><a href="../index.html">ConceptDive</a></header>
+<main>
+<p class="meta"><a href="../index.html">Thư viện</a> · system design</p>
+<h1>Thiết kế app bảng tin</h1>
+<h2>Bản 30 giây</h2>
+<p>Đề bài yêu cầu thiết kế bảng tin cuộn vô tận có nhiều ảnh, đọc offline và cập nhật bài mới mượt. Ba thách thức lõi là phân trang không trùng, kiểm soát RAM ảnh và giữ yên vị trí cuộn.</p>
+<h2>Cần biết trước</h2>
+<ul>
+<li><a href="system-design-pagination.html">Phân trang và tải dần</a></li>
+<li><a href="system-design-image-loading-cache.html">Tải và cache ảnh</a></li>
+<li><a href="system-design-http-caching.html">Cache HTTP và ETag</a></li>
+<li><a href="system-design-mobile-interview-framework.html">Khung trả lời system design cho mobile</a></li>
+</ul>
+<h2>Vấn đề buộc nó ra đời</h2>
+<p>Bảng tin là màn hình mở đầu tiên, nhưng dữ liệu máy chủ đổi từng giây. Tài liệu kiến trúc Android chỉ ra đọc thẳng từ mạng làm màn hình trắng xoá khi mất sóng.</p>
+<p>Khi bài mới chèn vào đầu danh sách, phân trang theo số trang (offset) đẩy bài cũ lùi xuống. Người dùng cuộn sang trang sau sẽ thấy lặp bài vừa đọc hoặc sót bài.</p>
+<p>Ngoài ra, tải nhiều ảnh độ phân giải cao khi cuộn nhanh dễ gây rớt khung hình và tràn RAM. Bảng tin buộc phải ghép cơ sở dữ liệu cục bộ, phân trang con trỏ và quản lý bộ nhớ ảnh.</p>
+<h2>Nó thực sự là cái gì</h2>
+<p>Bảng tin KHÔNG phải mảng dữ liệu trên RAM gọi API nối thêm vào cuối. Nó là cửa sổ trượt đọc từ DB cục bộ, đồng bộ bằng con trỏ và giải mã ảnh theo khung nhìn.</p>
+<h2>Cơ chế</h2>
+<p><img alt="Kiến trúc app bảng tin với Room làm nguồn chân lý, RemoteMediator tải trang mạng và bộ cache ảnh hai tầng), (Cơ chế|case-news-feed-refresh.png|Trình tự xử lý bài mới về khi người dùng đang cuộn dở mà không làm nhảy vị trí đọc), (Đánh đổi|case-news-feed-tradeoff.png|So sánh phân trang theo con trỏ với phân trang theo số trang khi bài mới chen vào đầu danh sách" src="../system-design/diagrams/case-news-feed-arch.png"></p>
+<p>Theo <a href="system-design-mobile-interview-framework.html">khung trả lời mobile</a>, giao diện chỉ quan sát dữ liệu từ Room (cơ sở dữ liệu SQLite cục bộ). Khi cuộn gần cuối, RemoteMediator (bộ điều phối tải mạng của Paging 3) gọi <code>GET /feed?cursor=&lt;id&gt;</code> theo <a href="system-design-pagination.html">phân trang con trỏ</a> và lưu vào Room. Yêu cầu mạng tận dụng <a href="system-design-http-caching.html">cache HTTP</a> để giảm tải dữ liệu lặp. Ảnh đi qua đường ống <a href="system-design-image-loading-cache.html">tải và cache ảnh</a> để thu nhỏ và huỷ khi cuộn qua.</p>
+<h2>Đánh đổi</h2>
+<p>Dùng Room làm nguồn chân lý giúp mở app thấy bài ngay cả khi offline, nhưng phải đồng bộ bảng bài với bảng con trỏ. Hiện nút "Có bài mới" thay vì tự chèn lên đầu giữ yên vị trí cuộn, đổi lại người dùng phải bấm thêm một nhịp.</p>
+<h2>Nguyên lý gốc</h2>
+<p>Nguồn chân lý duy nhất: giao diện chỉ đọc từ một kho cục bộ, mọi luồng mạng chỉ cập nhật vào kho đó.</p>
+<h2>Key insight</h2>
+<blockquote>
+<p>Chèn thẳng bài mới vào đầu bảng tin khi đang đọc không làm app tức thì hơn, mà phá hỏng vị trí cuộn.</p>
+</blockquote>
+<h2>Ví von</h2>
+<p>Bảng tin giống đọc báo trên bàn. Nhân viên đặt chồng báo mới sang góc bàn, không rút tờ bạn đang đọc để nhét tờ mới lên.</p>
+<h2>Khuôn mẫu chuẩn</h2>
+<pre><code class="language-kotlin">@Entity(tableName = &quot;feed_posts&quot;)
+data class FeedPostEntity(
+    @PrimaryKey val postId: String,
+    val authorName: String,
+    val imageUrl: String?,
+    val createdAtEpochMs: Long,
+    val likedByMe: Boolean
+)
+</code></pre>
+<h2>Bẫy &amp; ranh giới</h2>
+<p>Lưu bảng tin vô hạn vào Room làm tệp DB phình to và truy vấn chậm dần. Không dùng phân trang offset cho bảng tin biến động liên tục, cũng không giữ hàng nghìn bài trên ViewModel. Triệu chứng lỗi là lặp bài khi cuộn, rớt khung hình hoặc văng OutOfMemoryError.</p>
+<h2>Câu hỏi thực chiến</h2>
+<p><strong>Hỏi:</strong> Người dùng đang đọc ở bài thứ 30, có 10 bài mới về thì xử lý thế nào?
+Lưu bài mới vào bộ đệm tạm rồi hiện nút nổi "Có bài mới" ở đầu màn hình. Chỉ cuộn lên đầu và nạp mới khi người dùng bấm hoặc kéo làm mới.</p>
+<p><strong>Hỏi:</strong> Người dùng bấm thả tim khi đang mất mạng thì giao diện nên phản ứng ra sao?
+Cập nhật ngay <code>likedByMe</code> trong Room để nút tim đổi màu tức thì. Đồng thời đưa thao tác vào hàng đợi gửi nền giống <a href="system-design-case-chat.html">app chat</a>.</p>
+<p><strong>Hỏi:</strong> Dùng app nhiều tháng, dữ liệu bảng tin lưu trong Room phình to thì làm sao?
+Áp dụng chính sách dọn dẹp khi làm mới, ví dụ chỉ giữ 200 bài gần nhất. Kết hợp giới hạn dung lượng cache ảnh trên đĩa để tránh đầy bộ nhớ.</p>
+<p><strong>Hỏi:</strong> Làm sao để ảnh hiện nhanh hơn khi người dùng cuộn đều xuống dưới?
+Bật tải trước (prefetch) cho 3 đến 5 bài sắp vào khung nhìn với kích thước đã thu nhỏ. Dừng tải trước khi người dùng vuốt quá nhanh để tránh tốn băng thông.</p>
+<h2>Ý bắt buộc khi giải thích lại</h2>
+<ul>
+<li>Vẽ được luồng dữ liệu một chiều: Mạng → RemoteMediator → Room → ViewModel → UI.</li>
+<li>Giải thích được vì sao phải dùng phân trang con trỏ thay vì offset cho bảng tin.</li>
+<li>Nêu được cách xử lý bài mới về mà không làm nhảy vị trí cuộn.</li>
+<li>Viết lại được khuôn mẫu chuẩn từ trí nhớ.</li>
+</ul>
+<h2>Nguồn</h2>
+<ul>
+<li><a href="https://developer.android.com/topic/libraries/architecture/paging/v3-network-db" target="_blank" rel="noopener">Page from network and database (Paging 3) — Android Developers</a></li>
+<li><a href="https://developer.android.com/topic/architecture/data-layer/offline-first" target="_blank" rel="noopener">Build an offline-first app — Android Developers</a></li>
+<li><a href="https://developer.android.com/topic/performance/graphics/cache-bitmap" target="_blank" rel="noopener">Caching Bitmaps — Android Developers</a></li>
+</ul>
+<h2>Bài liên quan</h2>
+<ul>
+<li><a href="system-design-pagination.html">Phân trang và tải dần</a></li>
+<li><a href="system-design-image-loading-cache.html">Tải và cache ảnh</a></li>
+<li><a href="system-design-http-caching.html">Cache HTTP và ETag</a></li>
+<li><a href="system-design-case-chat.html">Thiết kế app chat</a></li>
+</ul>
+<a class="btn" href="https://play.google.com/store/apps/details?id=com.conceptdive&referrer=utm_source%3Dweb%26utm_medium%3Darticle%26utm_campaign%3Dsystem-design-case-news-feed" target="_blank" rel="noopener">Nghe bài này trong app ConceptDive</a>
+</main>
+<footer>ConceptDive: thư viện khái niệm lập trình, miễn phí, không quảng cáo.</footer>
+</body>
+</html>

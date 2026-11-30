@@ -1,7 +1,7 @@
 {
  "version": 1,
- "generatedAt": "2026-11-30T11:32:09+00:00",
- "sourceCommit": "0cac130",
+ "generatedAt": "2026-11-30T11:55:34+00:00",
+ "sourceCommit": "12e58ab",
  "files": [
   {
    "path": "android/activity-lifecycle.md",
@@ -675,8 +675,13 @@
   },
   {
    "path": "roadmaps/system-design.json",
-   "sha256": "6ef6ec32509693d14e513bcbba0185fcd4458650935680a45af35c024cf9eb96",
-   "size": 13964
+   "sha256": "a47e67eb870d3c8791b41cf040f69aac716c691b1761c4210be995a9b8085702",
+   "size": 20884
+  },
+  {
+   "path": "system-design/adaptive-video-streaming.md",
+   "sha256": "b10716ed2e6dd60b802b7204b4cb0b6f7014182eb11b0fc93bed8f336c059838",
+   "size": 6409
   },
   {
    "path": "system-design/api-versioning-compat.md",
@@ -684,9 +689,54 @@
    "size": 6559
   },
   {
+   "path": "system-design/case-chat.md",
+   "sha256": "c524a1b08a0fec73799ecd29cfdf13122cdddcba1146a9cdebfd9045731a5dab",
+   "size": 6416
+  },
+  {
+   "path": "system-design/case-file-storage.md",
+   "sha256": "9b50e362f09ef4af4a37e19799f7a9718436e2e5714d01a4723c43be6f153e13",
+   "size": 6683
+  },
+  {
+   "path": "system-design/case-hotel-reservation.md",
+   "sha256": "6c36d02dff6a70ee3d48b616933bc2d6ee543ebfb6b98f8fba6d692cfe00bc5a",
+   "size": 6638
+  },
+  {
+   "path": "system-design/case-news-feed.md",
+   "sha256": "01096ef4f6b8459fb6ae17a84fe5bb0afdf2188c5e9a973e8f3fc23d73e8fe0f",
+   "size": 6338
+  },
+  {
+   "path": "system-design/case-pagination-library.md",
+   "sha256": "3ebd4cd3194cf13516a3a5157c4cbefda13b8e30066d08f108d4e5e4799f7eac",
+   "size": 6789
+  },
+  {
+   "path": "system-design/case-stock-trading.md",
+   "sha256": "90f875c9f5da839419b2d89fa7a1769eb381db8fdcc8f6372e48f6cf3fa3f57e",
+   "size": 6549
+  },
+  {
+   "path": "system-design/case-video-streaming.md",
+   "sha256": "262c8c01b6d31d671bc331ed980873142d4933036e269b7fd892dd59a4b73418",
+   "size": 6719
+  },
+  {
    "path": "system-design/delivery-guarantees.md",
    "sha256": "c48c223b4453dec143b30c09f4135bd3c1c4edaae0a5cac136681ca9837eb2a2",
    "size": 6659
+  },
+  {
+   "path": "system-design/diagrams/abr-ladder-tradeoff.png",
+   "sha256": "9acbb1c77fdc433c1b06d481a18752742b304c8126425674268ccf10958d359b",
+   "size": 121087
+  },
+  {
+   "path": "system-design/diagrams/adaptive-streaming-segments.png",
+   "sha256": "414be41b3fa01107e36abd509ead76159aa42d6c87c9e6cbbf672e5cb083a49c",
+   "size": 186861
   },
   {
    "path": "system-design/diagrams/api-versioning-compat-traps.png",
@@ -697,6 +747,111 @@
    "path": "system-design/diagrams/api-versioning-compat.png",
    "sha256": "4d471139ee28395712a0b31770efb7bb4ff0c7a8b5f5088e9aa1273d80940d63",
    "size": 144767
+  },
+  {
+   "path": "system-design/diagrams/case-chat-arch.png",
+   "sha256": "6a6f247063e822ae9ff0e3f6365e316f0e22ffc18609cb7ca96bcfcdd5d750d5",
+   "size": 157930
+  },
+  {
+   "path": "system-design/diagrams/case-chat-offline-send.png",
+   "sha256": "a2031a827f6966b13478a515a123c6ae12333cbe2011e9ff0549c4f4da4818dd",
+   "size": 137454
+  },
+  {
+   "path": "system-design/diagrams/case-chat-state-machine.png",
+   "sha256": "280712cc2d9d53b0e6e8fadf2850e7aaf92d76bc20a130c471b5a679137a17f7",
+   "size": 111393
+  },
+  {
+   "path": "system-design/diagrams/case-file-storage-arch.png",
+   "sha256": "42ad32c0588262336d741cdce3fdcd8b809f85dc24d9bfe9a855089f49069904",
+   "size": 155158
+  },
+  {
+   "path": "system-design/diagrams/case-file-storage-three-trees.png",
+   "sha256": "33263f730759f6b6def75129ac8ebdb359556fb5774dbfc068b68f5ea2ec0ef9",
+   "size": 123024
+  },
+  {
+   "path": "system-design/diagrams/case-file-storage-upload-seq.png",
+   "sha256": "7775b346159a9af047389e8e4c94b3f4a0657ec416021aa80d9dd78c66ed683b",
+   "size": 114810
+  },
+  {
+   "path": "system-design/diagrams/case-hotel-arch.png",
+   "sha256": "99a5491cd927caacb5707289d35982cf948204466757b4b6e49c3afe50aeae0f",
+   "size": 173068
+  },
+  {
+   "path": "system-design/diagrams/case-hotel-hold-sequence.png",
+   "sha256": "a02c29cde5a71241983f8d39475f0857f93137b4aee28734f919c31e0577ad81",
+   "size": 105952
+  },
+  {
+   "path": "system-design/diagrams/case-hotel-state-machine.png",
+   "sha256": "b7f843f44d78704e215b6b0526f786d2a8cba7bfd07670203a4d5882a4f444ea",
+   "size": 103232
+  },
+  {
+   "path": "system-design/diagrams/case-news-feed-arch.png",
+   "sha256": "e74d4e4833e36ef5e2ac8c8990f8d92db38f10c0fb2dfb464f1f11872830ed1f",
+   "size": 180468
+  },
+  {
+   "path": "system-design/diagrams/case-news-feed-refresh.png",
+   "sha256": "4192e51b159acb4139529504ad2eaf763b3fde458ba3380be4dc72c121772dc4",
+   "size": 105224
+  },
+  {
+   "path": "system-design/diagrams/case-news-feed-tradeoff.png",
+   "sha256": "273aec253d8830fed51f6bda32d42f90915e211379bacf2181b3e9bb899a8eac",
+   "size": 125788
+  },
+  {
+   "path": "system-design/diagrams/case-pagination-lib-arch.png",
+   "sha256": "2ad68629dd62fa4e8877ad96045c656d1bda4c48d77515f6830b6ff34c89dba5",
+   "size": 180132
+  },
+  {
+   "path": "system-design/diagrams/case-pagination-lib-sequence.png",
+   "sha256": "43ce79f19889f2aef538c219d158ed4ae0e0bca8eaf430ba6115e968e83c6492",
+   "size": 91385
+  },
+  {
+   "path": "system-design/diagrams/case-pagination-lib-tradeoff.png",
+   "sha256": "3b4708f1eb6d4405ac4d968f6c1d8f158bdcba8751f58bbd8ece91b01030a177",
+   "size": 146472
+  },
+  {
+   "path": "system-design/diagrams/case-stock-trading-arch.png",
+   "sha256": "cdc0ef1154a58a28d7784739f735ba7c150b46f5e9048edca698893378c99314",
+   "size": 155898
+  },
+  {
+   "path": "system-design/diagrams/case-stock-trading-order.png",
+   "sha256": "d78312bb00e2af29afb1916b367a721c09240f54bc0ea95be42eccb6e998f052",
+   "size": 133330
+  },
+  {
+   "path": "system-design/diagrams/case-stock-trading-throttle.png",
+   "sha256": "af2adbc9c7404b84d8b7ff3daed20bdd6d46b109080bd5d324f66035ef4ce3b1",
+   "size": 117851
+  },
+  {
+   "path": "system-design/diagrams/case-video-streaming-arch.png",
+   "sha256": "3264294a498cc84c13afc55d0f5671fd7523c9e75916f85af5c4b9a5a672213f",
+   "size": 157630
+  },
+  {
+   "path": "system-design/diagrams/case-video-streaming-buffer-state.png",
+   "sha256": "3865796cb06bee6cb7772bade4b9b4d95000e00014cec4f2e2f4d5a5da90a892",
+   "size": 131167
+  },
+  {
+   "path": "system-design/diagrams/case-video-streaming-startup-seq.png",
+   "sha256": "496c71fed7ddcfa579f179aa6a47710b9687f865986aa37972f2d32eab140e5f",
+   "size": 108367
   },
   {
    "path": "system-design/diagrams/cursor-vs-offset-pagination.png",
@@ -757,6 +912,16 @@
    "path": "system-design/diagrams/idempotency-key.png",
    "sha256": "21d2b64ca49d6cb735f2a151ec1ccfaf06661860a0a2a0126c6c2517161d0210",
    "size": 182363
+  },
+  {
+   "path": "system-design/diagrams/image-downsampling-memory.png",
+   "sha256": "4bf838dd18cfeffb8a5ab8eed1ff7fd735e95a238dce1da30a9e5ffd47e5de34",
+   "size": 125912
+  },
+  {
+   "path": "system-design/diagrams/image-loading-pipeline.png",
+   "sha256": "74e5ce5cf6db76718e8259172f2010f8a8ac8f9bd1fae7567433d3d48dd75bba",
+   "size": 185650
   },
   {
    "path": "system-design/diagrams/mobile-interview-trap.png",
@@ -854,6 +1019,16 @@
    "size": 141585
   },
   {
+   "path": "system-design/diagrams/resumable-upload-flow.png",
+   "sha256": "9778717ffa3c166f42659b70c31f212fcbc88d55e8ee649b17662e85ecfbffe7",
+   "size": 136399
+  },
+  {
+   "path": "system-design/diagrams/resumable-upload-offset-conflict.png",
+   "sha256": "e58d1aa33c012741c18c40c5eee007c4ddb6455547ba4ead5e1ace998b9e8733",
+   "size": 141877
+  },
+  {
    "path": "system-design/diagrams/retry-backoff-jitter-traps.png",
    "sha256": "5275045c7f133b163edd600906e4d303ec4f0d3af57ce1e5de872ace81040365",
    "size": 150070
@@ -914,6 +1089,11 @@
    "size": 7338
   },
   {
+   "path": "system-design/image-loading-cache.md",
+   "sha256": "98f9b9453626f9b37999f867c10279869e5b70d51a1124cc32611d36a526708a",
+   "size": 6047
+  },
+  {
    "path": "system-design/mobile-interview-framework.md",
    "sha256": "78ef7881d508f9fcf993d7197347a0cd321b3e7f511209c8b9de2ce102505a7c",
    "size": 6414
@@ -940,13 +1120,13 @@
   },
   {
    "path": "system-design/outbox-and-saga.md",
-   "sha256": "542e96aedfaae5a1d8598b639bd3d1630794295cdbaea84b4d853ca9aac22293",
-   "size": 6859
+   "sha256": "e7e84f0a51696a2b8a7ed2989df9296faf9027c3c9ac23147033a2e6e194f996",
+   "size": 6907
   },
   {
    "path": "system-design/pagination.md",
-   "sha256": "0606302b9382ec89ce41d6c162695b4376a78d56d33c60e4544d820429d862be",
-   "size": 6595
+   "sha256": "977e552d0e76937719a9b2d97915be87b3efeb1e7312642af2fca4553ae10e17",
+   "size": 6644
   },
   {
    "path": "system-design/payment-state-machine.md",
@@ -962,6 +1142,11 @@
    "path": "system-design/realtime-polling-websocket-push.md",
    "sha256": "ed647122c22765711959418aa7b1d50a305142562636c8b0fc852075dad1c032",
    "size": 6672
+  },
+  {
+   "path": "system-design/resumable-upload.md",
+   "sha256": "98e64ca1852ab0661cb859c0143025a246e15149ecc956a9511ce782b6e4c341",
+   "size": 6283
   },
   {
    "path": "system-design/retry-backoff-jitter.md",

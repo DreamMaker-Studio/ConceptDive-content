@@ -23,7 +23,7 @@ Các API thời đầu thường phân trang bằng số thứ tự (offset), v�
 
 Bạn đang xem trang 1 gồm 20 bài mới nhất, rồi có 3 bài mới chen lên đầu danh sách. Khi bạn xin trang 2 (bỏ qua 20 bài), 3 bài cuối trang 1 bị đẩy xuống và hiện lặp lại. Ngược lại, nếu có bài bị xoá, vài bài sẽ nhảy lên trên và biến mất.
 
-Các API lớn như Stripe chọn phân trang bằng con trỏ (cursor) như tham số `starting_after` gắn với mã mục cuối. Trên Android, Google tạo thư viện Paging 3 để chuẩn hoá luồng tải dần và ghép với cơ sở dữ liệu máy.
+Các API lớn như Stripe chọn phân trang bằng con trỏ (cursor) như tham số `starting_after` gắn với mã mục cuối. Trên Android, Google tạo [thư viện](concept:system-design-case-pagination-library) Paging 3 để chuẩn hoá luồng tải dần và ghép với cơ sở dữ liệu máy.
 
 ## Nó thực sự là cái gì
 Phân trang bằng con trỏ không phải là đổi tên tham số `page` thành `cursor`. Nó đổi cách định vị từ "vị trí thứ N" sang "lấy tiếp mục đứng ngay sau mã X". Vì neo vào chính dữ liệu, việc thêm hay xoá ở trên không làm xô lệch trang sau.

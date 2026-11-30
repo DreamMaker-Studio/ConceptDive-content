@@ -153,6 +153,37 @@
        "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Caching"
       }
      ]
+    },
+    {
+     "id": "system-design-image-loading-cache",
+     "article": "system-design-image-loading-cache",
+     "title": {
+      "vi": "Tải và cache ảnh",
+      "en": "Image loading and caching"
+     },
+     "why": {
+      "vi": "Danh sách nhiều ảnh dễ giật và tốn RAM; cần giải mã đúng cỡ, cache hai tầng và huỷ ảnh đã cuộn qua.",
+      "en": "Image-heavy lists stutter and eat RAM; decode at the right size, cache in two tiers, cancel off-screen loads."
+     },
+     "requires": [
+      "system-design-http-caching"
+     ]
+    },
+    {
+     "id": "system-design-resumable-upload",
+     "article": "system-design-resumable-upload",
+     "title": {
+      "vi": "Tải file lớn theo từng phần",
+      "en": "Resumable chunked uploads"
+     },
+     "why": {
+      "vi": "File vài trăm MB không thể gửi một phát trên mạng di động; chia phần và tải tiếp từ chỗ đứt.",
+      "en": "A file of hundreds of MB cannot go up in one shot on mobile; split it and resume where it broke."
+     },
+     "requires": [
+      "system-design-retry-backoff-jitter",
+      "system-design-idempotency-key"
+     ]
     }
    ]
   },
@@ -271,6 +302,21 @@
       "vi": "Danh sách dài phải tải từng trang theo con trỏ, nếu không dữ liệu mới chen vào sẽ làm lặp hoặc mất mục.",
       "en": "Long lists load page by page with cursors; otherwise new data shifts offsets and duplicates or drops items."
      }
+    },
+    {
+     "id": "system-design-adaptive-video-streaming",
+     "article": "system-design-adaptive-video-streaming",
+     "title": {
+      "vi": "Phát video thích ứng (HLS, DASH)",
+      "en": "Adaptive video streaming (HLS, DASH)"
+     },
+     "why": {
+      "vi": "Video tự đổi chất lượng theo tốc độ mạng để không dừng giật, nhờ chia nhỏ thành từng đoạn nhiều mức.",
+      "en": "Video switches quality with network speed to avoid stalls, by splitting it into short segments at several bitrates."
+     },
+     "requires": [
+      "system-design-http-caching"
+     ]
     }
    ]
   },
@@ -385,6 +431,144 @@
       "system-design-sync-conflict-resolution",
       "system-design-offline-outbox-queue",
       "system-design-idempotency-key"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "case-studies",
+   "title": {
+    "vi": "Bài tập thiết kế",
+    "en": "Design exercises"
+   },
+   "question": {
+    "vi": "Ghép các khối lại thành một app thật thì thế nào?",
+    "en": "How do the building blocks come together in a real app?"
+   },
+   "nodes": [
+    {
+     "id": "system-design-case-news-feed",
+     "article": "system-design-case-news-feed",
+     "title": {
+      "vi": "Thiết kế app bảng tin",
+      "en": "Design a news feed app"
+     },
+     "why": {
+      "vi": "Bảng tin vô tận: phân trang, cache ảnh, đọc offline và cập nhật bài mới mà không nhảy vị trí cuộn.",
+      "en": "An endless feed: pagination, image caching, offline reading and new posts without jumping the scroll."
+     },
+     "requires": [
+      "system-design-pagination",
+      "system-design-image-loading-cache",
+      "system-design-http-caching",
+      "system-design-mobile-interview-framework"
+     ]
+    },
+    {
+     "id": "system-design-case-chat",
+     "article": "system-design-case-chat",
+     "title": {
+      "vi": "Thiết kế app chat",
+      "en": "Design a chat app"
+     },
+     "why": {
+      "vi": "Tin nhắn phải tới đúng thứ tự, không trùng, gửi được lúc mất mạng và báo đã nhận, đã xem.",
+      "en": "Messages must arrive in order, without duplicates, send while offline and show delivered and read."
+     },
+     "requires": [
+      "system-design-realtime-polling-websocket-push",
+      "system-design-offline-outbox-queue",
+      "system-design-event-ordering-and-clocks",
+      "system-design-mobile-interview-framework"
+     ]
+    },
+    {
+     "id": "system-design-case-stock-trading",
+     "article": "system-design-case-stock-trading",
+     "title": {
+      "vi": "Thiết kế app chứng khoán",
+      "en": "Design a stock trading app"
+     },
+     "why": {
+      "vi": "Giá đổi nhiều lần mỗi giây và lệnh mua bán không được đặt trùng hay đặt nhầm giá cũ.",
+      "en": "Prices change many times a second and orders must never be placed twice or at a stale price."
+     },
+     "requires": [
+      "system-design-realtime-polling-websocket-push",
+      "system-design-idempotency-key",
+      "system-design-optimistic-vs-pessimistic-locking",
+      "system-design-mobile-interview-framework"
+     ]
+    },
+    {
+     "id": "system-design-case-pagination-library",
+     "article": "system-design-case-pagination-library",
+     "title": {
+      "vi": "Thiết kế thư viện phân trang",
+      "en": "Design a pagination library"
+     },
+     "why": {
+      "vi": "Một thư viện dùng lại được cho mọi danh sách: con trỏ, tải trước, trạng thái lỗi và làm mới.",
+      "en": "A reusable library for every list: cursors, prefetching, error states and refresh."
+     },
+     "requires": [
+      "system-design-pagination",
+      "system-design-retry-backoff-jitter",
+      "system-design-mobile-interview-framework"
+     ]
+    },
+    {
+     "id": "system-design-case-hotel-reservation",
+     "article": "system-design-case-hotel-reservation",
+     "title": {
+      "vi": "Thiết kế app đặt phòng khách sạn",
+      "en": "Design a hotel reservation app"
+     },
+     "why": {
+      "vi": "Hai người cùng đặt phòng cuối cùng: giữ chỗ tạm, thanh toán và không bán vượt số phòng.",
+      "en": "Two people book the last room: temporary holds, payment and never overselling."
+     },
+     "requires": [
+      "system-design-optimistic-vs-pessimistic-locking",
+      "system-design-payment-state-machine",
+      "system-design-idempotency-key",
+      "system-design-mobile-interview-framework"
+     ]
+    },
+    {
+     "id": "system-design-case-file-storage",
+     "article": "system-design-case-file-storage",
+     "title": {
+      "vi": "Thiết kế app lưu trữ file kiểu Drive",
+      "en": "Design a cloud file storage app"
+     },
+     "why": {
+      "vi": "Tải lên, tải xuống file lớn, đồng bộ nhiều máy và giải xung đột khi cùng sửa một file.",
+      "en": "Upload and download large files, sync across devices and resolve conflicts on the same file."
+     },
+     "requires": [
+      "system-design-resumable-upload",
+      "system-design-sync-conflict-resolution",
+      "system-design-offline-outbox-queue",
+      "system-design-mobile-interview-framework"
+     ]
+    },
+    {
+     "id": "system-design-case-video-streaming",
+     "article": "system-design-case-video-streaming",
+     "title": {
+      "vi": "Thiết kế app xem video",
+      "en": "Design a video streaming app"
+     },
+     "why": {
+      "vi": "Video mở nhanh, không dừng giật khi mạng yếu, xem tiếp đúng chỗ và tải về xem offline.",
+      "en": "Videos start fast, do not stall on weak networks, resume where you left off and download for offline."
+     },
+     "requires": [
+      "system-design-adaptive-video-streaming",
+      "system-design-image-loading-cache",
+      "system-design-pagination",
+      "system-design-mobile-interview-framework"
      ]
     }
    ]

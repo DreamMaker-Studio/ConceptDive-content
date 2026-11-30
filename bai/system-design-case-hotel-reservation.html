@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thiết kế app đặt phòng khách sạn | ConceptDive</title>
+<meta name="description" content="Đề bài yêu cầu thiết kế ứng dụng đặt phòng khách sạn trên di động. Thách thức một là hai người cùng đặt phòng cuối mà không được bán vượt (oversell). Thách thức hai là thanh toán trên mạng chập chờn k">
+<link rel="canonical" href="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-case-hotel-reservation.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Thiết kế app đặt phòng khách sạn | ConceptDive">
+<meta property="og:description" content="Đề bài yêu cầu thiết kế ứng dụng đặt phòng khách sạn trên di động. Thách thức một là hai người cùng đặt phòng cuối mà không được bán vượt (oversell). Thách thức hai là thanh toán trên mạng chập chờn k">
+<meta property="og:url" content="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-case-hotel-reservation.html">
+<meta property="og:image" content="https://dreammaker-studio.github.io/ConceptDive-content/system-design/diagrams/case-hotel-arch.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><a href="../index.html">ConceptDive</a></header>
+<main>
+<p class="meta"><a href="../index.html">Thư viện</a> · system design</p>
+<h1>Thiết kế app đặt phòng khách sạn</h1>
+<h2>Bản 30 giây</h2>
+<p>Đề bài yêu cầu thiết kế ứng dụng đặt phòng khách sạn trên di động. Thách thức một là hai người cùng đặt phòng cuối mà không được bán vượt (oversell). Thách thức hai là thanh toán trên mạng chập chờn không được trừ tiền hai lần.</p>
+<h2>Cần biết trước</h2>
+<ul>
+<li><a href="system-design-optimistic-vs-pessimistic-locking.html">Khoá lạc quan và khoá bi quan</a></li>
+<li><a href="system-design-payment-state-machine.html">Luồng thanh toán và đối soát</a></li>
+<li><a href="system-design-idempotency-key.html">Idempotency key</a></li>
+<li><a href="system-design-mobile-interview-framework.html">Khung trả lời system design cho mobile</a></li>
+</ul>
+<h2>Vấn đề buộc nó ra đời</h2>
+<p>Đặt phòng là giao dịch kéo dài nhiều phút: chọn phòng, điền thông tin, rồi thanh toán. Nếu chỉ trừ kho ở bước cuối, hai người bấm cùng lúc sẽ đặt trùng một phòng.</p>
+<p>Đội ngũ kỹ thuật Airbnb từng công bố hệ thống Orpheus để chặn trừ tiền hai lần khi mạng đứt. Ở tầng lưu trữ, PostgreSQL cung cấp ràng buộc loại trừ (<code>btree_gist</code>) cấm hai đơn giao nhau về ngày.</p>
+<h2>Nó thực sự là cái gì</h2>
+<p>App đặt phòng KHÔNG phải bài toán gửi biểu mẫu đơn giản để lưu vào cơ sở dữ liệu. Thực chất, nó là sự phối hợp giữa giữ chỗ tạm có thời hạn (TTL) và máy trạng thái thanh toán.</p>
+<p>Phía app phải đồng bộ đồng hồ đếm ngược giữ chỗ từ máy chủ. Khi mạng lỗi, app tuyệt đối không tự ý gửi lại lệnh trừ tiền mới.</p>
+<h2>Cơ chế</h2>
+<p><img alt="Kiến trúc phía app đặt phòng từ tìm kiếm, giữ phòng tạm tới thanh toán có mã chống trùng), (Cơ chế|case-hotel-hold-sequence.png|Trình tự hai người cùng đặt phòng cuối cùng với cơ chế giữ chỗ tạm và thanh toán), (Đánh đổi|case-hotel-state-machine.png|Máy trạng thái đơn đặt phòng từ giữ tạm, chờ thanh toán tới xác nhận hoặc hết hạn" src="../system-design/diagrams/case-hotel-arch.png"></p>
+<p>Theo <a href="system-design-mobile-interview-framework.html">khung trả lời system design</a>, ta tách luồng đọc và ghi. Màn hình tìm kiếm đọc cache tồn kho gần đúng để phản hồi nhanh. Khi bấm đặt, app gọi <code>POST /holds</code> giữ phòng 5–10 phút nhờ <a href="system-design-optimistic-vs-pessimistic-locking.html">khoá bi quan hoặc lạc quan</a>. App lưu <code>holdId</code> vào Room rồi thanh toán kèm <a href="system-design-idempotency-key.html">idempotency key</a> theo <a href="system-design-payment-state-machine.html">luồng thanh toán</a>, giống chống trùng lệnh ở <a href="system-design-case-stock-trading.html">app chứng khoán</a>.</p>
+<h2>Đánh đổi</h2>
+<p>Giữ phòng tạm (soft lock) giúp khách yên tâm nhập thẻ mà không bị cướp phòng. Đổi lại, kẻ xấu có thể gom giữ chỗ giả nếu không giới hạn tần suất. Tương tự, hiện giá từ cache giúp tìm kiếm nhanh nhưng phải kiểm tra lại giá thật lúc giữ chỗ.</p>
+<h2>Nguyên lý gốc</h2>
+<p>Tách pha giữ tài nguyên khỏi pha thanh toán: dùng khoá mềm có thời hạn thay vì giữ khoá cơ sở dữ liệu.</p>
+<h2>Key insight</h2>
+<blockquote>
+<p>Không giữ khoá cơ sở dữ liệu khi khách nhập thẻ; hãy dùng phiếu giữ chỗ tạm có thời hạn.</p>
+</blockquote>
+<h2>Ví von</h2>
+<p>Giữ chỗ tạm giống lấy vé số thứ tự có hạn 10 phút ở quầy giao dịch. Quá giờ mà chưa thanh toán, hệ thống tự trả chỗ cho người sau.</p>
+<h2>Khuôn mẫu chuẩn</h2>
+<pre><code class="language-kotlin">@Entity(tableName = &quot;booking_drafts&quot;)
+data class BookingDraftEntity(
+    @PrimaryKey val holdId: String,
+    val roomId: String,
+    val idempotencyKey: String,
+    val expiresAtEpochMs: Long,
+    val status: String // HELD, PAYING, CONFIRMED, EXPIRED
+)
+</code></pre>
+<h2>Bẫy &amp; ranh giới</h2>
+<p>Giữ chỗ quá lâu làm giảm tỷ lệ lấp phòng khi nhiều người bỏ giỏ hàng giữa chừng. Không dùng đồng hồ điện thoại để kiểm tra hết hạn vì có thể bị chỉnh sai; phải dùng mốc từ máy chủ. Triệu chứng làm sai là tạo mã mới khi mạng rớt gây trừ tiền hai lần, hoặc chốt đơn khi phiếu giữ đã hết hạn.</p>
+<h2>Câu hỏi thực chiến</h2>
+<p><strong>Hỏi:</strong> Hai người bấm "Đặt phòng" cho phòng cuối cùng ở cùng một mili-giây thì sao?
+Chỉ một người tạo được phiếu giữ chỗ. Máy chủ dùng khoá hàng hoặc ràng buộc loại trừ để từ chối người thứ hai bằng mã 409 Conflict.</p>
+<p><strong>Hỏi:</strong> Khách đang nhập thẻ thì đồng hồ 10 phút hết giờ nhưng vẫn bấm thanh toán thì sao?
+App khoá nút thanh toán ngay khi hết giờ. Nếu yêu cầu vẫn gửi đi, máy chủ thấy phiếu đã <code>EXPIRED</code> và từ chối trước khi trừ tiền.</p>
+<p><strong>Hỏi:</strong> Đã bấm thanh toán, mạng rớt, khách không biết tiền đã trừ chưa thì app làm gì?
+App giữ nguyên <code>idempotencyKey</code> trong Room và gọi <code>GET /bookings/{holdId}</code> hỏi trạng thái. Tuyệt đối không tạo <code>idempotencyKey</code> mới để gửi lại lệnh thanh toán.</p>
+<p><strong>Hỏi:</strong> Làm sao chống bot mở nhiều máy giữ hết phòng mà không thanh toán?
+Giới hạn số phiếu giữ chỗ đang hoạt động theo tài khoản và thiết bị. Đồng thời giữ thời hạn TTL ngắn (5 đến 10 phút) để tự động nhả phòng.</p>
+<h2>Ý bắt buộc khi giải thích lại</h2>
+<ul>
+<li>Giải thích được vì sao phải tách pha giữ phòng tạm (TTL) khỏi pha thanh toán.</li>
+<li>Trình bày được cách chống bán vượt phòng và chống trừ tiền hai lần (<code>idempotencyKey</code>).</li>
+<li>Xử lý được tình huống rớt mạng lúc thanh toán và hết hạn giữ chỗ.</li>
+<li>Viết lại được khuôn mẫu chuẩn từ trí nhớ.</li>
+</ul>
+<h2>Nguồn</h2>
+<ul>
+<li><a href="https://medium.com/airbnb-engineering/avoiding-double-payments-in-a-distributed-payments-system-2981f6b070bb" target="_blank" rel="noopener">Avoiding Double Payments in a Distributed Payments System — Airbnb Engineering</a></li>
+<li><a href="https://www.postgresql.org/docs/current/rangetypes.html#RANGETYPES-CONSTRAINT" target="_blank" rel="noopener">Range Types &amp; Exclusion Constraints — PostgreSQL Docs</a></li>
+<li><a href="https://docs.stripe.com/api/idempotent_requests" target="_blank" rel="noopener">Idempotent requests — Stripe Docs</a></li>
+</ul>
+<h2>Bài liên quan</h2>
+<ul>
+<li><a href="system-design-optimistic-vs-pessimistic-locking.html">Khoá lạc quan và khoá bi quan</a></li>
+<li><a href="system-design-payment-state-machine.html">Luồng thanh toán và đối soát</a></li>
+<li><a href="system-design-idempotency-key.html">Idempotency key</a></li>
+<li><a href="system-design-case-stock-trading.html">Thiết kế app chứng khoán</a></li>
+</ul>
+<a class="btn" href="https://play.google.com/store/apps/details?id=com.conceptdive&referrer=utm_source%3Dweb%26utm_medium%3Darticle%26utm_campaign%3Dsystem-design-case-hotel-reservation" target="_blank" rel="noopener">Nghe bài này trong app ConceptDive</a>
+</main>
+<footer>ConceptDive: thư viện khái niệm lập trình, miễn phí, không quảng cáo.</footer>
+</body>
+</html>

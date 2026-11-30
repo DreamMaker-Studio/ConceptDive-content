@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thiết kế app xem video | ConceptDive</title>
+<meta name="description" content="Đề bài yêu cầu thiết kế app xem video kiểu YouTube hoặc Netflix trên di động. Ba thách thức chính là mở phát tức thì, không đứng hình khi mạng yếu, và lưu tiến độ xem kèm tải offline. Lời giải ghép ph">
+<link rel="canonical" href="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-case-video-streaming.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Thiết kế app xem video | ConceptDive">
+<meta property="og:description" content="Đề bài yêu cầu thiết kế app xem video kiểu YouTube hoặc Netflix trên di động. Ba thách thức chính là mở phát tức thì, không đứng hình khi mạng yếu, và lưu tiến độ xem kèm tải offline. Lời giải ghép ph">
+<meta property="og:url" content="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-case-video-streaming.html">
+<meta property="og:image" content="https://dreammaker-studio.github.io/ConceptDive-content/system-design/diagrams/case-video-streaming-arch.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><a href="../index.html">ConceptDive</a></header>
+<main>
+<p class="meta"><a href="../index.html">Thư viện</a> · system design</p>
+<h1>Thiết kế app xem video</h1>
+<h2>Bản 30 giây</h2>
+<p>Đề bài yêu cầu thiết kế app xem video kiểu YouTube hoặc Netflix trên di động. Ba thách thức chính là mở phát tức thì, không đứng hình khi mạng yếu, và lưu tiến độ xem kèm tải offline. Lời giải ghép phát thích ứng, bộ đệm đĩa dùng chung và đồng bộ tiến độ định kỳ.</p>
+<h2>Cần biết trước</h2>
+<ul>
+<li><a href="system-design-adaptive-video-streaming.html">Phát video thích ứng (HLS, DASH)</a></li>
+<li><a href="system-design-image-loading-cache.html">Tải và cache ảnh</a></li>
+<li><a href="system-design-pagination.html">Phân trang và tải dần</a></li>
+<li><a href="system-design-mobile-interview-framework.html">Khung trả lời system design cho mobile</a></li>
+</ul>
+<h2>Vấn đề buộc nó ra đời</h2>
+<p>Xem video trên điện thoại khó hơn nhiều so với máy tính nối dây mạng. Băng thông di động dao động liên tục, trong khi người xem dễ thoát app nếu phải chờ quá vài giây để thấy hình.</p>
+<p>Ba chỉ số luôn giằng co nhau: thời gian mở phát, độ nét và tỷ lệ đứng hình (rebuffer rate). Để cân bằng, hệ thống dùng chuẩn phát thích ứng qua HTTP (RFC 8216 cho HLS và ISO/IEC 23009-1 cho DASH). Trên Android, Media3 ExoPlayer tách <code>DownloadManager</code> và <code>SimpleCache</code> để một trình phát đọc mượt cả luồng mạng lẫn file offline.</p>
+<h2>Nó thực sự là cái gì</h2>
+<p>App xem video KHÔNG phải màn hình gắn khung phát một file <code>.mp4</code>. Thực chất, nó quản lý bộ đệm hai tầng (ảnh, đoạn video), vòng đời bộ giải mã phần cứng và đồng bộ vị trí.</p>
+<h2>Cơ chế</h2>
+<p><img alt="Kiến trúc app xem video gồm danh sách phân trang, ExoPlayer, CacheDataSource và DownloadManager), (Cơ chế|case-video-streaming-startup-seq.png|Trình tự mở video nhanh từ manifest tới khung hình đầu tiên và chuyển mức chất lượng), (Đánh đổi|case-video-streaming-buffer-state.png|So sánh chiến lược ưu tiên mở nhanh với chiến lược ưu tiên chất lượng cao ngay từ đầu" src="../system-design/diagrams/case-video-streaming-arch.png"></p>
+<p>Bám theo <a href="system-design-mobile-interview-framework.html">khung trả lời phỏng vấn</a>, ta chốt ba luồng: duyệt danh sách, phát video và tải offline. Trang chủ dùng <a href="system-design-pagination.html">phân trang bằng con trỏ</a> và <a href="system-design-image-loading-cache.html">tải và cache ảnh</a> cho ảnh thu nhỏ để cuộn mượt. Khi bấm xem, Repository lấy manifest cùng mốc xem dở rồi nạp vào ExoPlayer chạy <a href="system-design-adaptive-video-streaming.html">phát video thích ứng</a> qua <code>CacheDataSource</code>. Để xem offline, <code>DownloadHelper</code> đọc manifest cho người dùng chọn độ nét, rồi <code>DownloadService</code> tải từng đoạn vào <code>SimpleCache</code>.</p>
+<h2>Đánh đổi</h2>
+<p>Mở phát ở bitrate thấp giúp khung hình đầu hiện rất nhanh, nhưng hình mờ trong 2 đến 4 giây đầu. Ép mở ngay 1080p cho hình nét tức thì nhưng tăng mạnh tỷ lệ bỏ xem vì chờ xoay vòng. Dùng chung <code>SimpleCache</code> giúp phát offline liền mạch mà không đổi code trình phát. Đổi lại, phải tách chính sách xoá để cache trực tuyến không ghi đè mất video người dùng đã tải.</p>
+<h2>Key insight</h2>
+<blockquote>
+<p>Cảm giác "mở là chạy" không đến từ mạng nhanh, mà từ việc chấp nhận mờ vài giây đầu và nạp sẵn bộ đệm.</p>
+</blockquote>
+<h2>Khuôn mẫu chuẩn</h2>
+<pre><code class="language-kotlin">val cacheDataSourceFactory = CacheDataSource.Factory()
+    .setCache(downloadCache)
+    .setUpstreamDataSourceFactory(httpDataSourceFactory)
+val player = ExoPlayer.Builder(context)
+    .setMediaSourceFactory(DefaultMediaSourceFactory(cacheDataSourceFactory))
+    .build()
+player.setMediaItem(MediaItem.fromUri(manifestUrl))
+player.seekTo(savedPositionMs)
+player.prepare()
+</code></pre>
+<h2>Bẫy &amp; ranh giới</h2>
+<p>Ứng viên hay quên giải phóng bộ giải mã phần cứng (MediaCodec) khi app vào nền, gây tốn pin hoặc lỗi thiếu bộ giải mã. Bẫy thứ hai là gọi API lưu vị trí xem mỗi giây, gây bão yêu cầu. Hãy lưu cục bộ rồi đồng bộ mỗi 15 đến 30 giây. Nếu app cho người dùng tự đăng video, cần thêm luồng tải lên như bài <a href="system-design-case-file-storage.html">thiết kế app lưu trữ file</a>.</p>
+<h2>Câu hỏi thực chiến</h2>
+<p><strong>Hỏi:</strong> Làm sao để bấm vào video là phát gần như ngay lập tức?
+Tải trước (prefetch) manifest và 1 đến 2 đoạn đầu ở mức thấp khi người dùng dừng cuộn. Khi bấm xem, trình phát đọc ngay từ bộ đệm mà không chờ bắt tay mạng.</p>
+<p><strong>Hỏi:</strong> Đang xem phút thứ 12 thì mất mạng và tắt app, mở lại có nhớ không?
+Có, nếu app lưu mốc <code>positionMs</code> xuống cơ sở dữ liệu cục bộ định kỳ và lúc vào <code>onStop</code>. Khi có mạng lại, app đồng bộ mốc mới nhất lên máy chủ.</p>
+<p><strong>Hỏi:</strong> Tải video offline làm sao không tải nhầm hết các mức 4K và 360p?
+Dùng <code>DownloadHelper</code> đọc trước danh sách track từ manifest. Chỉ chọn đúng một mức độ phân giải và một luồng âm thanh trước khi tạo <code>DownloadRequest</code>.</p>
+<p><strong>Hỏi:</strong> Với luồng video ngắn dạng cuộn dọc, tạo mới ExoPlayer cho mỗi mục có ổn không?
+Không, vì mỗi ExoPlayer giữ bộ giải mã phần cứng và bộ đệm lớn, dễ gây tràn RAM. Hãy dùng một nhóm nhỏ (pool) 1 đến 2 trình phát tái sử dụng cho màn hình đang hiện.</p>
+<h2>Ý bắt buộc khi giải thích lại</h2>
+<ul>
+<li>Nêu được sự giằng co giữa 3 chỉ số: thời gian mở phát, độ nét và tỷ lệ đứng hình.</li>
+<li>Ghép được đúng vai trò của phân trang, cache ảnh, phát thích ứng ABR và <code>DownloadManager</code> + <code>SimpleCache</code>.</li>
+<li>Giải thích được cách lưu tiến độ xem cục bộ rồi đồng bộ định kỳ, cùng lý do phải giải phóng hoặc tái sử dụng trình phát.</li>
+<li>Viết lại được khuôn mẫu chuẩn từ trí nhớ.</li>
+</ul>
+<h2>Nguồn</h2>
+<ul>
+<li><a href="https://developer.android.com/media/media3/exoplayer/downloading-media" target="_blank" rel="noopener">Downloading media in Media3 ExoPlayer — Android Developers</a></li>
+<li><a href="https://www.rfc-editor.org/info/rfc8216" target="_blank" rel="noopener">RFC 8216 — HTTP Live Streaming</a></li>
+<li><a href="https://developer.android.com/media/media3/exoplayer/dash" target="_blank" rel="noopener">DASH in Media3 ExoPlayer — Android Developers</a></li>
+</ul>
+<h2>Bài liên quan</h2>
+<ul>
+<li><a href="system-design-adaptive-video-streaming.html">Phát video thích ứng (HLS, DASH)</a></li>
+<li><a href="system-design-image-loading-cache.html">Tải và cache ảnh</a></li>
+<li><a href="system-design-pagination.html">Phân trang và tải dần</a></li>
+<li><a href="system-design-case-file-storage.html">Thiết kế app lưu trữ file kiểu Drive</a></li>
+</ul>
+<a class="btn" href="https://play.google.com/store/apps/details?id=com.conceptdive&referrer=utm_source%3Dweb%26utm_medium%3Darticle%26utm_campaign%3Dsystem-design-case-video-streaming" target="_blank" rel="noopener">Nghe bài này trong app ConceptDive</a>
+</main>
+<footer>ConceptDive: thư viện khái niệm lập trình, miễn phí, không quảng cáo.</footer>
+</body>
+</html>

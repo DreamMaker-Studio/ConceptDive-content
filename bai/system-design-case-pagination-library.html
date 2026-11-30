@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thiết kế thư viện phân trang | ConceptDive</title>
+<meta name="description" content="Đề bài yêu cầu thiết kế thư viện phân trang dùng lại được cho mọi danh sách trong app. Thách thức cốt lõi là tải trước đúng lúc mà không gọi trùng. Thư viện cũng phải đồng bộ mạng với cache cục bộ và ">
+<link rel="canonical" href="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-case-pagination-library.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Thiết kế thư viện phân trang | ConceptDive">
+<meta property="og:description" content="Đề bài yêu cầu thiết kế thư viện phân trang dùng lại được cho mọi danh sách trong app. Thách thức cốt lõi là tải trước đúng lúc mà không gọi trùng. Thư viện cũng phải đồng bộ mạng với cache cục bộ và ">
+<meta property="og:url" content="https://dreammaker-studio.github.io/ConceptDive-content/bai/system-design-case-pagination-library.html">
+<meta property="og:image" content="https://dreammaker-studio.github.io/ConceptDive-content/system-design/diagrams/case-pagination-lib-arch.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site"><a href="../index.html">ConceptDive</a></header>
+<main>
+<p class="meta"><a href="../index.html">Thư viện</a> · system design</p>
+<h1>Thiết kế thư viện phân trang</h1>
+<h2>Bản 30 giây</h2>
+<p>Đề bài yêu cầu thiết kế thư viện phân trang dùng lại được cho mọi danh sách trong app. Thách thức cốt lõi là tải trước đúng lúc mà không gọi trùng. Thư viện cũng phải đồng bộ mạng với cache cục bộ và báo trạng thái lỗi rõ ràng.</p>
+<h2>Cần biết trước</h2>
+<ul>
+<li><a href="system-design-pagination.html">Phân trang và tải dần</a></li>
+<li><a href="system-design-retry-backoff-jitter.html">Thử lại, backoff và jitter</a></li>
+<li><a href="system-design-mobile-interview-framework.html">Khung trả lời system design cho mobile</a></li>
+</ul>
+<h2>Vấn đề buộc nó ra đời</h2>
+<p>Trước khi có thư viện chung, mỗi màn hình tự viết bộ lắng nghe cuộn để gọi API ở đáy. Khi cuộn nhanh, màn hình bắn nhiều yêu cầu trùng một trang, gây lặp mục và nhấp nháy.</p>
+<p>Android Paging 3 ra đời trên nền Coroutines và Flow để tách hẳn nguồn dữ liệu (<code>PagingSource</code>). Nó bổ sung <code>RemoteMediator</code> đồng bộ mạng vào cơ sở dữ liệu và luồng bất biến <code>PagingData</code>.</p>
+<p>Thiết kế thư viện chuẩn xoá bỏ việc lặp lại logic trạng thái tải ở hàng chục màn hình.</p>
+<h2>Nó thực sự là cái gì</h2>
+<p>Thư viện phân trang KHÔNG phải hàm tiện ích cộng <code>page++</code> khi cuộn chạm đáy. Thực chất, nó là máy trạng thái điều phối vòng đời trang dữ liệu gắn với vị trí cuộn.</p>
+<p>Nó giấu độ phức tạp của việc huỷ yêu cầu cũ, chống gọi trùng và giữ cache qua xoay màn hình. Nhờ đó, giao diện chỉ cần hiển thị danh sách và trạng thái tải.</p>
+<h2>Cơ chế</h2>
+<p><img alt="Kiến trúc ba tầng của thư viện phân trang từ nguồn dữ liệu cục bộ và mạng tới giao diện), (Cơ chế|case-pagination-lib-sequence.png|Trình tự tải trang tiếp theo khi cuộn tới ngưỡng tải trước và xử lý lỗi mạng), (Đánh đổi|case-pagination-lib-tradeoff.png|So sánh phân trang chỉ dùng mạng với mô hình dùng cơ sở dữ liệu cục bộ làm nguồn chân lý" src="../system-design/diagrams/case-pagination-lib-arch.png"></p>
+<p>Theo <a href="system-design-mobile-interview-framework.html">khung trả lời system design</a>, ta chia ba tầng. Tầng dữ liệu gồm <code>PagingSource</code> đọc theo <a href="system-design-pagination.html">phân trang bằng con trỏ</a> và <code>RemoteMediator</code> ghi vào Room cùng bảng <code>RemoteKeys</code>. Tầng ViewModel dùng <code>Pager</code> cấu hình <code>pageSize</code>, <code>prefetchDistance</code> và giữ RAM qua <code>cachedIn(viewModelScope)</code>. Khi cuộn tới <code>prefetchDistance</code>, thư viện tải trang kế kèm <a href="system-design-retry-backoff-jitter.html">thử lại có backoff</a>, phục vụ tốt <a href="system-design-case-news-feed.html">app bảng tin</a>.</p>
+<h2>Đánh đổi</h2>
+<p>Chọn tải thẳng từ mạng giúp code gọn nhưng mất khả năng đọc offline và khó cập nhật mục đã sửa. Dùng cơ sở dữ liệu làm nguồn chân lý giải quyết được nhưng tốn công quản lý <code>RemoteMediator</code> và <code>RemoteKeys</code>. Tương tự, giữ hết trang trong RAM giúp cuộn ngược mượt nhưng dễ tràn bộ nhớ (OOM) nếu thiếu <code>maxSize</code>.</p>
+<h2>Nguyên lý gốc</h2>
+<p>Tách biệt mối quan tâm: tách cơ chế điều phối tải trang khỏi nguồn dữ liệu và cách vẽ giao diện.</p>
+<h2>Key insight</h2>
+<blockquote>
+<p>Thư viện phân trang tốt không chỉ tải trang kế, mà phải chống gọi trùng và giữ đúng vị trí cuộn.</p>
+</blockquote>
+<h2>Ví von</h2>
+<p>Nó giống người thủ thư đứng sau quầy. Bạn đọc gần hết tập hồ sơ hiện tại thì thủ thư đã đặt sẵn tập kế tiếp lên bàn.</p>
+<h2>Khuôn mẫu chuẩn</h2>
+<pre><code class="language-kotlin">interface PageSource&lt;Key : Any, Value : Any&gt; {
+    suspend fun load(key: Key?, loadSize: Int): LoadResult&lt;Key, Value&gt;
+}
+
+sealed class LoadResult&lt;Key, Value&gt; {
+    data class Page&lt;Key, Value&gt;(
+        val items: List&lt;Value&gt;,
+        val prevKey: Key?,
+        val nextKey: Key?
+    ) : LoadResult&lt;Key, Value&gt;()
+    data class Error&lt;Key, Value&gt;(val throwable: Throwable) : LoadResult&lt;Key, Value&gt;()
+}
+</code></pre>
+<h2>Bẫy &amp; ranh giới</h2>
+<p>Trả giá của thư viện quá tổng quát là tăng độ phức tạp khi debug luồng dữ liệu bất đồng bộ. Không dùng cho danh sách nhỏ dưới vài chục mục vì thừa chi phí cấu hình. Triệu chứng làm sai là gọi trùng khi cuộn nhanh, trộn lỗi trang đầu với trang kế, hoặc quên huỷ tải cũ khi đổi lọc.</p>
+<h2>Câu hỏi thực chiến</h2>
+<p><strong>Hỏi:</strong> Người dùng cuộn xuống đáy rất nhanh làm kích hoạt tải trang nhiều lần cùng lúc thì sao?
+Thư viện phải khoá trạng thái theo hướng tải (như cờ <code>isAppending</code> hoặc luồng tuần tự). Mọi tín hiệu cuộn thêm bị bỏ qua tới khi yêu cầu hiện tại xong.</p>
+<p><strong>Hỏi:</strong> Người dùng đổi từ khoá tìm kiếm khi trang 2 của từ khoá cũ đang tải thì sao?
+Phải huỷ ngay coroutine tải cũ (bằng <code>flatMapLatest</code>) và tạo <code>PagingSource</code> mới. Nếu không huỷ, kết quả cũ về sau sẽ ghi đè danh sách mới.</p>
+<p><strong>Hỏi:</strong> Làm sao xử lý khi người dùng xoá một mục ở giữa danh sách?
+Nếu dùng Room làm nguồn chân lý, chỉ cần xoá dòng đó và giao diện tự cập nhật. Nếu chỉ dùng mạng, phải phát sự kiện cục bộ để lọc mục đó khỏi <code>PagingData</code>.</p>
+<p><strong>Hỏi:</strong> Chọn <code>prefetchDistance</code> (ngưỡng tải trước) bao nhiêu thì hợp lý?
+Thường bằng 1 đến 2 lần số mục hiển thị trên màn hình. Quá nhỏ sẽ hay thấy vòng xoay chờ; quá lớn sẽ tải thừa dữ liệu không dùng.</p>
+<h2>Ý bắt buộc khi giải thích lại</h2>
+<ul>
+<li>Vẽ được kiến trúc 3 tầng: nguồn dữ liệu (<code>PagingSource</code>/<code>RemoteMediator</code>), bộ điều phối (<code>Pager</code>), và giao diện.</li>
+<li>Giải thích được cách chống gọi trùng, huỷ tải khi đổi bộ lọc, và tách lỗi trang đầu với trang kế.</li>
+<li>Trình bày được đánh đổi giữa tải thẳng từ mạng và dùng cơ sở dữ liệu cục bộ.</li>
+<li>Viết lại được khuôn mẫu chuẩn từ trí nhớ.</li>
+</ul>
+<h2>Nguồn</h2>
+<ul>
+<li><a href="https://developer.android.com/topic/libraries/architecture/paging/v3-overview" target="_blank" rel="noopener">Paging library overview — Android Developers</a></li>
+<li><a href="https://developer.android.com/topic/libraries/architecture/paging/v3-network-db" target="_blank" rel="noopener">Page from network and database — Android Developers</a></li>
+</ul>
+<h2>Bài liên quan</h2>
+<ul>
+<li><a href="system-design-pagination.html">Phân trang và tải dần</a></li>
+<li><a href="system-design-retry-backoff-jitter.html">Thử lại, backoff và jitter</a></li>
+<li><a href="system-design-http-caching.html">Cache HTTP và ETag</a></li>
+<li><a href="system-design-case-news-feed.html">Thiết kế app bảng tin</a></li>
+</ul>
+<a class="btn" href="https://play.google.com/store/apps/details?id=com.conceptdive&referrer=utm_source%3Dweb%26utm_medium%3Darticle%26utm_campaign%3Dsystem-design-case-pagination-library" target="_blank" rel="noopener">Nghe bài này trong app ConceptDive</a>
+</main>
+<footer>ConceptDive: thư viện khái niệm lập trình, miễn phí, không quảng cáo.</footer>
+</body>
+</html>

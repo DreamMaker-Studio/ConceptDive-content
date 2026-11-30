@@ -28,7 +28,7 @@
 <p><img alt="So sánh offset bị lặp mục khi có dữ liệu mới chen vào với cursor neo chắc vào mã mục cuối), (Cơ chế|paging3-remote-mediator-flow.png|Luồng Paging 3 kết hợp RemoteMediator ghi mạng vào Room và PagingSource phát lên UI" src="../system-design/diagrams/cursor-vs-offset-pagination.png"></p>
 <p>Các API thời đầu thường phân trang bằng số thứ tự (offset), ví dụ bỏ qua 20 mục đầu rồi lấy 20 mục kế. Kiểu này chạy ổn trên bảng tĩnh, nhưng gãy ngay trên bảng tin có bài mới thêm liên tục.</p>
 <p>Bạn đang xem trang 1 gồm 20 bài mới nhất, rồi có 3 bài mới chen lên đầu danh sách. Khi bạn xin trang 2 (bỏ qua 20 bài), 3 bài cuối trang 1 bị đẩy xuống và hiện lặp lại. Ngược lại, nếu có bài bị xoá, vài bài sẽ nhảy lên trên và biến mất.</p>
-<p>Các API lớn như Stripe chọn phân trang bằng con trỏ (cursor) như tham số <code>starting_after</code> gắn với mã mục cuối. Trên Android, Google tạo thư viện Paging 3 để chuẩn hoá luồng tải dần và ghép với cơ sở dữ liệu máy.</p>
+<p>Các API lớn như Stripe chọn phân trang bằng con trỏ (cursor) như tham số <code>starting_after</code> gắn với mã mục cuối. Trên Android, Google tạo <a href="system-design-case-pagination-library.html">thư viện</a> Paging 3 để chuẩn hoá luồng tải dần và ghép với cơ sở dữ liệu máy.</p>
 <h2>Nó thực sự là cái gì</h2>
 <p>Phân trang bằng con trỏ không phải là đổi tên tham số <code>page</code> thành <code>cursor</code>. Nó đổi cách định vị từ "vị trí thứ N" sang "lấy tiếp mục đứng ngay sau mã X". Vì neo vào chính dữ liệu, việc thêm hay xoá ở trên không làm xô lệch trang sau.</p>
 <h2>Cơ chế</h2>

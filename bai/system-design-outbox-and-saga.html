@@ -43,7 +43,7 @@
 <p><code>Saga</code> không xoá dấu vết như <code>rollback</code> cơ sở dữ liệu, mà chạy một giao dịch mới ngược chiều để bù trừ.</p>
 </blockquote>
 <h2>Ví von</h2>
-<p>Giống như bạn đặt vé máy bay và phòng khách sạn ở hai hãng khác nhau. Nếu khách sạn hết phòng, hãng bay không quay ngược thời gian được mà phải làm thủ tục hoàn vé và trả lại tiền.</p>
+<p>Giống như bạn đặt vé máy bay và <a href="system-design-case-hotel-reservation.html">phòng khách sạn</a> ở hai hãng khác nhau. Nếu khách sạn hết phòng, hãng bay không quay ngược thời gian được mà phải làm thủ tục hoàn vé và trả lại tiền.</p>
 <h2>Bẫy &amp; ranh giới</h2>
 <p>Bẫy lớn nhất là ghi vào cơ sở dữ liệu xong rồi mới gọi thẳng hàng đợi tin nhắn mà bỏ qua bảng <code>outbox</code>. Chỉ cần máy chủ sập đúng khe hở vài mili giây đó, sự kiện sẽ mất và <code>Saga</code> bị treo. Vì <code>Message Relay</code> có thể đẩy trùng tin, mọi bước trong <code>Saga</code> và bước bù trừ phải dùng <a href="system-design-idempotency-key.html">Idempotency key</a>. Triệu chứng khi sai là đơn hàng kẹt mãi ở trạng thái chờ, hoặc khách được hoàn tiền hai lần.</p>
 <h2>Câu hỏi thực chiến</h2>
